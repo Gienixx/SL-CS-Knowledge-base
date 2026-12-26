@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./styles/home-sidebar-collapse.css?v=2" media="not all" />
   <link rel="stylesheet" href="./styles/home-workforce-calendar.css?v=5" media="not all" />
   <link rel="stylesheet" href="./styles/home-google-calendar.css?v=1" media="not all" />
-  <link rel="stylesheet" href="./styles/home-reference-redesign.css?v=21" />
+  <link rel="stylesheet" href="./styles/home-reference-redesign.css?v=22" />
   <link rel="stylesheet" href="./styles/site-theme.css?v=5" />
   <link rel="stylesheet" href="./styles/important-announcement-popup.css?v=2" data-important-announcement-styles />
   <script src="./scripts/site-theme.js?v=1"></script>
@@ -124,17 +124,34 @@
         <div class="snap-head">
           <div>
             <h2 id="latestSummaryTitle" class="snap-title">Support snapshot</h2>
-            <p class="snap-sub">The backlog is what needs attention - everything else is context.</p>
+            <p class="snap-sub">Current ticket metrics and saved cashout reports</p>
+          </div>
+          <div id="supportTabs" hidden>
+            <button type="button" aria-controls="ticketSnapshot" aria-pressed="true">Zendesk</button>
+            <button type="button" aria-controls="cashoutSnapshot" aria-pressed="false">Cashouts</button>
+            <a href="./analytics-overview.html">View analytics →</a>
           </div>
           <span id="homeLatestDate" class="snap-pill">Loading data...</span>
+          <span id="cashoutDate" class="snap-pill" hidden>Saved snapshot</span>
         </div>
+        <div id="ticketSnapshot">
         <div class="snap-body">
-          <article class="snap-cell lead"><p class="snap-k">Unsolved backlog</p><strong id="homeUnsolvedTickets" class="snap-v">-</strong><p class="snap-note">Open tickets carrying over</p></article>
-          <article class="snap-cell"><p class="snap-k">New tickets</p><strong id="homeNewTickets" class="snap-v">-</strong><p class="snap-note">Received on the reporting day</p></article>
-          <article class="snap-cell"><p class="snap-k">Solved</p><strong id="homeSolvedTickets" class="snap-v">-</strong><p class="snap-note">Closed the same day</p></article>
-          <article class="snap-cell"><p class="snap-k">One-touch rate</p><strong id="homeOneTouch" class="snap-v">-</strong><p class="snap-note">Resolved in one interaction</p></article>
+          <a href="./dashboard.html" class="snap-cell lead"><p class="snap-k">Unsolved backlog</p><strong id="homeUnsolvedTickets" class="snap-v">-</strong><p class="snap-note">Open tickets carrying over</p></a>
+          <a href="./dashboard.html" class="snap-cell"><p class="snap-k">New tickets</p><strong id="homeNewTickets" class="snap-v">-</strong><p class="snap-note">Received on the reporting day</p></a>
+          <a href="./agent-analytics.html" class="snap-cell"><p class="snap-k">Solved</p><strong id="homeSolvedTickets" class="snap-v">-</strong><p class="snap-note">Solved on the reporting day</p></a>
+          <a href="./dashboard.html" class="snap-cell"><p class="snap-k">One-touch rate</p><strong id="homeOneTouch" class="snap-v">-</strong><p class="snap-note">Resolved in one interaction</p></a>
         </div>
         <p id="homeBacklogDelta" class="flow">Comparing solved and received tickets...</p>
+        </div>
+        <div id="cashoutSnapshot" hidden>
+          <div class="snap-body">
+            <a class="snap-cell lead" href="./analytics-overview.html#cashouts/volume"><p class="snap-k">Received</p><strong class="snap-v" id="cashReceived">—</strong><p class="snap-note">Requests created</p></a>
+            <a class="snap-cell" href="./analytics-overview.html#cashouts/volume"><p class="snap-k">Processed</p><strong class="snap-v" id="cashProcessed">—</strong><p class="snap-note">Daily Volume</p></a>
+            <a class="snap-cell" href="./analytics-overview.html#cashouts/skips"><p class="snap-k">Skipped</p><strong class="snap-v" id="cashSkipped">—</strong><p class="snap-note">Skips report</p></a>
+            <a class="snap-cell" href="./analytics-overview.html#cashouts/skips"><p class="snap-k">Skip rate</p><strong class="snap-v" id="cashRate">—</strong><p class="snap-note">Of processed requests</p></a>
+          </div>
+          <p class="flow"><span role="status" id="cashStatus"></span> <a href="./analytics-overview.html#cashouts/productivity">Team productivity →</a></p>
+        </div>
       </section>
 
       <div class="cols">
@@ -252,7 +269,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="./scripts/home.js?v=11"></script>
+  <script type="module" src="./scripts/home.js?v=12"></script>
   <script type="module" src="./scripts/home-user-name.js?v=2"></script>
   <script type="module" src="./scripts/home-workforce-nav.js?v=11"></script>
   <script type="module" src="./scripts/home-workforce-calendar.js?v=9"></script>
