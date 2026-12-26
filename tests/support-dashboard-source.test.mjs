@@ -20,6 +20,10 @@ test('Workers transmits the saved gzip archive without a second compression laye
     const response = dashboardArchiveResponse(gzipSync(html), {'Cache-Control':'private, no-store'})
     assert.equal(response.headers.get('Content-Encoding'),'gzip')
     assert.equal(gunzipSync(Buffer.from(await response.arrayBuffer())).toString(),html)
+    assert.equal(response.headers.get('Content-Type'),'text/html; charset=utf-8')
+    const native = dashboardArchiveResponse(gzipSync('{"fixture":true}'), {}, true)
+    assert.equal(native.headers.get('Content-Type'),'application/json; charset=utf-8')
+    assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(await native.arrayBuffer())).toString()),{fixture:true})
   } finally { globalThis.Response = StandardResponse }
 })
 
@@ -60,16 +64,21 @@ test('source dashboard endpoint preserves report permission and fails closed', a
     assert.equal(missing.status,503)
     assert.equal(missing.headers.get('Cache-Control'),'private, no-store')
     assert.equal(missing.headers.get('Vary'),'Authorization')
+    assert.equal((await call('cashouts&layout=component',true)).status,503)
     assert.equal((await call('cashouts',true,'POST')).status,405)
     env.SUPPORT_DASHBOARD_KEY=base64(new Uint8Array(32))
     assert.equal((await call('cashouts',true)).status,500)
+    assert.equal((await call('cashouts&layout=component',true)).status,500)
   } finally { globalThis.fetch=originalFetch }
 })
 
-test('dashboard viewer isolates source scripts and keeps report documents off public assets', async () => {
-  const viewer=await readFile(new URL('../scripts/support-dashboard-frame.js',import.meta.url),'utf8')
-  assert.match(viewer,/setAttribute\('sandbox', 'allow-scripts'\)/)
-  assert.doesNotMatch(viewer,/allow-same-origin|allow-top-navigation/)
+test('native dashboard scopes styles and controls without embedding another page', async () => {
+  const viewer=await readFile(new URL('../scripts/support-dashboard-content.js',import.meta.url),'utf8')
+  assert.match(viewer,/attachShadow\(\{ mode: 'open' \}\)/)
+  assert.doesNotMatch(viewer,/createElement\('iframe'\)|srcdoc|new Function|\beval\(/)
+  assert.match(viewer,/background:#000/)
+  assert.match(viewer,/application\.mountDashboard\(scopedDocument/)
+  assert.match(viewer,/lifecycle\.abort\(\)/)
   assert.match(viewer,/cache: 'no-store'/)
   const bundles=await readFile(new URL('../functions/_shared/support-dashboard-bundles.js',import.meta.url),'utf8')
   assert.doesNotMatch(bundles,/<html|const D\s*=|frame\.claudeusercontent/)
