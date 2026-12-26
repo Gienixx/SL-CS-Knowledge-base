@@ -121,6 +121,7 @@ async function initializeHome() {
 
     currentHomeUserId = currentUser.id
     configureUserInterface(currentUser, access)
+    if (hasWorkforcePermission(access, 'view_workforce_reports')) configureSupportTabs()
     try {
       await loadHomeMetrics()
     } catch (error) {
@@ -190,6 +191,50 @@ function configureUserInterface(user, access) {
 
   if (adminToolPlaygroundButton) {
     adminToolPlaygroundButton.hidden = !canAccessAdminToolPlayground(access)
+  }
+}
+
+function configureSupportTabs() {
+  const tabs = document.getElementById('supportTabs')
+  const analytics = document.querySelector('.sidebar-link[title="Analytics"]')
+  analytics.href = './analytics-overview.html'
+  tabs.hidden = false
+  let loading = false
+  let loaded = false
+
+  async function showCashouts() {
+    if (loading || loaded) return
+    loading = true
+    setText('cashStatus', 'Loading saved report…')
+    try {
+      const { loadSupportReports } = await import('./support-reports.js?v=1')
+      const summary = await loadSupportReports(true)
+      setText('cashoutDate', 'Saved · ' + summary.date + ' ET')
+      setText('cashReceived', formatCount(summary.received))
+      setText('cashProcessed', formatCount(summary.processed))
+      setText('cashSkipped', formatCount(summary.skipped))
+      setText('cashRate', summary.processed ? (100 * summary.skipped / summary.processed).toFixed(1) + '%' : '—')
+      setText('cashStatus', 'Daily Volume and Skips use a different total from Productivity.')
+      loaded = true
+    } catch {
+      setText('cashStatus', 'Saved report unavailable. Select Cashouts to retry.')
+    } finally {
+      loading = false
+    }
+  }
+
+  const buttons = tabs.querySelectorAll('button')
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      for (const item of buttons) {
+        item.setAttribute('aria-pressed', String(item === button))
+        document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button
+      }
+      const cashouts = button.getAttribute('aria-controls') === 'cashoutSnapshot'
+      document.getElementById('homeLatestDate').hidden = cashouts
+      document.getElementById('cashoutDate').hidden = !cashouts
+      if (cashouts) showCashouts()
+    })
   }
 }
 
