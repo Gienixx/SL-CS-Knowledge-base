@@ -1,11 +1,27 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { gzipSync } from 'node:zlib'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import test from 'node:test'
 import { decryptDashboard } from '../functions/_shared/support-dashboard-crypto.js'
-import { onRequest } from '../functions/api/support-dashboard.js'
+import { onRequest, dashboardArchiveResponse } from '../functions/api/support-dashboard.js'
 
 const base64 = bytes => Buffer.from(bytes).toString('base64')
+
+test('Workers transmits the saved gzip archive without a second compression layer', async () => {
+  const StandardResponse = globalThis.Response
+  globalThis.Response = class extends StandardResponse {
+    constructor(body, options) {
+      const encoded = options.encodeBody === 'manual' ? body : gzipSync(body)
+      super(encoded, options)
+    }
+  }
+  try {
+    const html = '<!doctype html><h1>Source dashboard</h1>'
+    const response = dashboardArchiveResponse(gzipSync(html), {'Cache-Control':'private, no-store'})
+    assert.equal(response.headers.get('Content-Encoding'),'gzip')
+    assert.equal(gunzipSync(Buffer.from(await response.arrayBuffer())).toString(),html)
+  } finally { globalThis.Response = StandardResponse }
+})
 
 test('private dashboard decryption authenticates both the document and its report name', async () => {
   const raw = crypto.getRandomValues(new Uint8Array(32))

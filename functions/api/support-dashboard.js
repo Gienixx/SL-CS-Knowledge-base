@@ -2,6 +2,13 @@ import { requireWorkforcePermission, WorkforceAuthorizationError } from '../_sha
 import bundles from '../_shared/support-dashboard-bundles.js'
 import { decryptDashboardArchive } from '../_shared/support-dashboard-crypto.js'
 
+export function dashboardArchiveResponse(archive, headers) {
+  // The archive is already compressed. Workers must transmit it unchanged.
+  return new Response(archive, { encodeBody: 'manual', headers: {
+    ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip',
+  } })
+}
+
 export async function onRequest(context) {
   const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization', 'X-Content-Type-Options': 'nosniff' }
   if (context.request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET' } })
@@ -11,7 +18,7 @@ export async function onRequest(context) {
     if (!Object.hasOwn(bundles, report)) return new Response(null, { status: 404, headers })
     if (!context.env.SUPPORT_DASHBOARD_KEY) return new Response(null, { status: 503, headers })
     const archive = await decryptDashboardArchive(bundles[report], context.env.SUPPORT_DASHBOARD_KEY, report)
-    return new Response(archive, { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip' } })
+    return dashboardArchiveResponse(archive, headers)
   } catch (error) {
     return new Response(null, { status: error instanceof WorkforceAuthorizationError ? error.status : 500, headers })
   }
