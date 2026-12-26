@@ -8,7 +8,7 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 test('Home loads the workforce schedule calendar integration', async () => {
   const page = await read('home.html')
 
-  assert.match(page, /class="sidebar-link" href="\.\/dashboard\.html" title="Analytics"/)
+  assert.match(page, /class="sidebar-link" href="\.\/analytics-overview\.html" title="Analytics"/)
   assert.doesNotMatch(page, /Open full analytics|analytics-cta/)
   assert.match(page, /home-workforce-calendar\.css\?v=5/)
   assert.match(page, /home-workforce-calendar\.js\?v=9/)

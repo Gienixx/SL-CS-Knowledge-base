@@ -123,7 +123,7 @@ async function initializeHome() {
     configureUserInterface(currentUser, access)
     if (hasWorkforcePermission(access, 'view_workforce_reports')) configureSupportTabs()
     try {
-      await loadHomeMetrics()
+      await loadHomeMetrics(hasWorkforcePermission(access, 'view_workforce_reports'))
     } catch (error) {
       console.error('Unable to load Home metrics:', error)
       setMetricStateUnavailable()
@@ -238,7 +238,24 @@ function configureSupportTabs() {
   }
 }
 
-async function loadHomeMetrics() {
+async function loadHomeMetrics(useSavedReport = false) {
+  if (useSavedReport) {
+    const { loadSupportReports } = await import('./support-reports.js?v=1')
+    const { reports } = await loadSupportReports()
+    const [date, , metrics] = reports['zendesk/volume']
+    const values = Object.fromEntries(metrics)
+    setText('homeLatestDate', 'Saved · ' + date)
+    setText('homeNewTickets', formatCount(values.New))
+    setText('homeSolvedTickets', formatCount(values.Solved))
+    setText('homeUnsolvedTickets', formatCount(values['Open now']))
+    setText('homeOneTouch', String(values['One-touch']).split(' · ').at(-1))
+    renderBacklogDelta({ new_tickets: values.New, solved_tickets: values.Solved })
+    for (const link of document.querySelectorAll('#ticketSnapshot a')) {
+      link.href = './analytics-overview.html#zendesk/' +
+        (link.querySelector('#homeSolvedTickets') ? 'productivity' : 'volume')
+    }
+    return
+  }
   const { data, error } = await supabase
     .from('daily_ticket_metrics')
     .select(

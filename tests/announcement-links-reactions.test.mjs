@@ -37,7 +37,7 @@ test('Home lets each authenticated user like or dislike an announcement', async 
   ])
 
   assert.match(page, /home-reference-redesign\.css\?v=22/)
-  assert.match(page, /scripts\/home\.js\?v=12/)
+  assert.match(page, /scripts\/home\.js\?v=13/)
   assert.match(page, /data-announcement-reaction="like"/)
   assert.match(page, /data-announcement-reaction="dislike"/)
   assert.match(page, /id="announcementLikeCount"/)
