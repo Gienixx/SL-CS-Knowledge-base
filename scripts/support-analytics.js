@@ -1,5 +1,5 @@
 import { loadSupportReports } from './support-reports.js?v=1'
-import { showSourceDashboard } from './support-dashboard-frame.js?v=1'
+import { showSourceDashboard } from './support-dashboard-content.js?v=1'
 let reports, dashboards, daily
 const view = document.querySelector('#view')
 function links(key, d, active) {
@@ -636,14 +636,13 @@ function render() {
   const d = Object.hasOwn(dashboards, key) ? dashboards[key] : null
   const section = d && Object.hasOwn(d.sections, id) ? d.sections[id] : null
   if (section) {
+    const existing = view.querySelector('[data-dashboard-report]')
+    if (existing?.dataset.dashboardReport === key) {
+      showSourceDashboard(existing, key, id)
+      return
+    }
     view.innerHTML =
-      '<a class="back" href="#overview">← Analytics Overview</a><p>' +
-      d.title +
-      '</p><h1 tabindex="-1">' +
-      section[0] +
-      '</h1><nav class="sections" aria-label="Dashboard sections">' +
-      links(key, d, id) +
-      '</nav><section class="panel detail"></section>'
+      '<a class="back" href="#overview">← Analytics Overview</a><section class="detail"></section>'
     showSourceDashboard(view.querySelector('.detail'), key, id)
   } else {
     view.innerHTML =
@@ -689,7 +688,7 @@ async function initialize() {
     render()
     window.addEventListener('hashchange', () => {
       render()
-      view.querySelector('h1').focus()
+      view.querySelector('h1')?.focus()
       window.scrollTo(0, 0)
     })
   } catch (error) {
