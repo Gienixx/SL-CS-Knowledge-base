@@ -515,19 +515,43 @@ function showReport(route) {
         ]),
       ['Active members', byPerson.size],
     ])
+    const members = [...byPerson.keys()]
+    const memberRows = [...byDate.keys()].reverse().map(day => [
+      day,
+      ...members.map(member => total(records.filter(r => r[0] === day && r[1] === member), 2)),
+    ])
+    choices(outer, ['By member', 'By status'], state.productivityByStatus ? 1 : 0, i => {
+      state.productivityByStatus = i === 1
+      refresh()
+    })
     chart(
       outer,
       'Processed per day',
-      heads,
-      [...byDate.values()].reverse(),
-      [2, 3, 4],
+      state.productivityByStatus ? heads : ['Day', ...members],
+      state.productivityByStatus ? [...byDate.values()].reverse() : memberRows,
+      state.productivityByStatus ? [2, 3, 4] : members.map((_, i) => i + 1),
       true,
     )
+    const percent = (value, processed) => processed ? (100 * value / processed).toFixed(1) + '%' : '0.0%'
+    const outcomeCells = counts => counts.slice(1).map(value => value + ' ' + percent(value, counts[0]))
+    const mix = counts => '<span style="display:flex;width:145px;height:9px" aria-label="Sent, skipped, manual mix">' +
+      counts.slice(1).map((value, i) => '<i style="width:' + percent(value, counts[0]) + ';background:' + palette[i] + '"></i>').join('') + '</span>'
+    const activeDays = member => new Set(records.filter(r => r[1] === member && number(r[2]) > 0).map(r => r[0])).size
+    const personRows = [...byPerson.values()].map(([member, ...counts]) => {
+      const days = activeDays(member)
+      return [member, counts[0], ...outcomeCells(counts), days, days ? (counts[0] / days).toFixed(1) : '0.0', mix(counts)]
+    })
+    const totals = [sum(2), sum(3), sum(4), sum(5)]
     outer.insertAdjacentHTML(
       'beforeend',
-      '<h2>Each support member</h2>' +
-        table(['Member', ...heads.slice(1)], [...byPerson.values()]) +
-        table(['Day', 'Member', ...heads.slice(1)], records),
+      '<h2>Each support member, whole period</h2>' +
+        table(['Member', ...heads.slice(1), 'Active days', 'Avg per active day', 'Mix'],
+          [...personRows, ['Total', totals[0], ...outcomeCells(totals), '', '', mix(totals)]]) +
+        '<h2>Day by day, per support member</h2>' +
+        table(['Day', 'Member', ...heads.slice(1), 'Mix'], records.map(([day, member, ...counts]) =>
+          [day, member, counts[0], ...outcomeCells(counts), mix(counts)])) +
+        '<h2>What the numbers mean</h2><p>Processed counts every Mixpanel Server Cashout Admin event by the member on that US Eastern day. Reopened cashouts processed again count each time. Sent means paid. Skipped means rejected. Manual means paid manually. Percentages use the processed total in the same row. Active days count days with at least one processed event. Average per active day is processed divided by active days.</p>' +
+        '<h2>Assumptions and data gaps</h2><p>Mixpanel counts every admin action, so Productivity can exceed Daily Volume, which counts each cashout once. Requests without a Mixpanel event are excluded. Automatic payouts and the system source Tremendous are excluded from support members. App totals are available in this saved report, but app-by-member details are unavailable.</p>',
     )
     return
   }
