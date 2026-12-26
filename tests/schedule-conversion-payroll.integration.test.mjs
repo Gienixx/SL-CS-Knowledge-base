@@ -95,7 +95,7 @@ test('conversion payroll guards and real concurrent PostgreSQL lock orders', { s
     execFileSync('docker', ['run', '--detach', '--rm', '--name', container, '-e', 'POSTGRES_PASSWORD=postgres', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:17-alpine'], { stdio: 'ignore' })
     let ready = false
     for (let attempt = 0; attempt < 40; attempt += 1) {
-      const result = spawnSync('docker', ['exec', container, 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-A', '-t', '-c', 'select 1'], { stdio: 'ignore' })
+      const result = spawnSync('docker', ['exec', container, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'postgres', '-X', '-A', '-t', '-c', 'select 1'], { stdio: 'ignore' })
       if (result.status === 0) { ready = true; break }
       await new Promise(resolve => setTimeout(resolve, 250))
     }
@@ -356,7 +356,7 @@ test('Open Schedule early clock-in migration executes against PostgreSQL and pre
     execFileSync('docker', ['run', '--detach', '--rm', '--name', container, '-e', 'POSTGRES_PASSWORD=postgres', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:17-alpine', 'postgres', '-c', 'wal_level=logical'], { stdio: 'ignore' })
     let ready = false
     for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (spawnSync('docker', ['exec', container, 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-A', '-t', '-c', 'select 1'], { stdio: 'ignore' }).status === 0) { ready = true; break }
+      if (spawnSync('docker', ['exec', container, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'postgres', '-X', '-A', '-t', '-c', 'select 1'], { stdio: 'ignore' }).status === 0) { ready = true; break }
       await new Promise(resolve => setTimeout(resolve, 250))
     }
     assert.ok(ready, 'disposable PostgreSQL 17 became ready')
