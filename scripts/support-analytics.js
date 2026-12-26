@@ -1,4 +1,5 @@
 import { loadSupportReports } from './support-reports.js?v=1'
+import { showSourceDashboard } from './support-dashboard-frame.js?v=1'
 let reports, dashboards, daily
 const view = document.querySelector('#view')
 function links(key, d, active) {
@@ -643,7 +644,7 @@ function render() {
       '</h1><nav class="sections" aria-label="Dashboard sections">' +
       links(key, d, id) +
       '</nav><section class="panel detail"></section>'
-    showReport(key + '/' + id)
+    showSourceDashboard(view.querySelector('.detail'), key, id)
   } else {
     view.innerHTML =
       '<h1 tabindex="-1">Analytics Overview</h1><p>Start with Zendesk tickets or pending cashouts, then open the section you need.</p><div class="grid">' +
