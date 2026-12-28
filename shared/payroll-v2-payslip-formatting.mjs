@@ -79,24 +79,44 @@ export function formatPayrollV2HourlyRate(items, currencyCode = 'USD') {
   return formatPayrollMoney(Number(savedRates[0]), currencyCode)
 }
 
-function attendanceDescription(classification) {
+function attendanceDescription(snapshot) {
+  const classification = snapshot?.classification
   if (!classification) return '—'
+  if (['Work on VL', 'Additional Work Session', 'Rest Day Work'].includes(classification)) return classification
   const normalized = String(classification).replace(/[^a-z]/gi, '').toLowerCase()
-  return normalized.includes('restday') || normalized.includes('rdot')
-    ? 'RDOT'
-    : 'Regular'
+  if (normalized.includes('restday') || normalized.includes('rdot')) return 'RDOT'
+  if (Number(snapshot.additional_minutes) > 0 && Number(snapshot.regular_minutes) === 0) return 'Additional work'
+  return 'Regular'
+}
+
+// Count only persisted paid items. Blocked source rows and manual adjustments
+// can coexist with paid leave and must never manufacture worked minutes.
+export function savedCreditedTime(items, snapshots) {
+  const byDate = new Map(snapshots.map(row => [row.work_date, row]))
+  let worked = 0
+  let additional = 0
+  let leave = 0
+  for (const item of items) {
+    if (item.item_type === 'paid_leave') leave += Number(item.minutes || 0)
+    if (item.item_type !== 'attendance') continue
+    const snapshot = byDate.get(item.work_date)
+    worked += Number(item.minutes ?? snapshot?.payable_minutes ?? 0)
+    additional += Number(snapshot?.additional_minutes || 0)
+  }
+  return { worked, additional, leave, credited: worked + leave }
 }
 
 export function createPayrollV2PayslipRow(item, attendanceSnapshot, currencyCode) {
   const isAttendance = String(item.item_type || '').toLowerCase() === 'attendance'
+  const isPaidLeave = item.item_type === 'paid_leave' && item.minutes != null
   const amount = Number(item.amount || 0)
   const isDeduction = String(item.item_type || '').toLowerCase() === 'deduction'
 
   return {
     description: isAttendance
-      ? attendanceDescription(attendanceSnapshot?.classification)
+      ? attendanceDescription(attendanceSnapshot)
       : item.description || 'Payroll item',
-    date: isAttendance ? formatPayrollWorkDate(item.work_date) : '—',
+    date: isAttendance || isPaidLeave ? formatPayrollWorkDate(item.work_date) : '—',
     regular: isAttendance
       ? formatPayrollHours(attendanceSnapshot?.regular_minutes)
       : '—',
@@ -104,8 +124,8 @@ export function createPayrollV2PayslipRow(item, attendanceSnapshot, currencyCode
       ? formatPayrollHours(attendanceSnapshot?.additional_minutes)
       : '—',
     total: isAttendance
-      ? formatPayrollHours(attendanceSnapshot?.payable_minutes)
-      : '—',
+      ? formatPayrollHours(item.minutes ?? attendanceSnapshot?.payable_minutes)
+      : isPaidLeave ? formatPayrollHours(item.minutes) : '—',
     rate: isAttendance && item.rate != null
       ? `${formatPayrollMoney(item.rate, currencyCode)}/h`
       : '—',

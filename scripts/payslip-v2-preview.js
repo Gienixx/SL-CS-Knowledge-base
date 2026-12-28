@@ -7,13 +7,15 @@ import {
 import { isVisiblePayrollV2Payslip } from '../shared/payroll-v2-payslip-visibility.mjs'
 import {
   createPayrollV2PayslipRow,
+  savedCreditedTime,
+  formatPayrollHours,
   formatPaypalPayout,
   formatPayrollMoney,
   formatPayrollV2HourlyRate,
   formatPayrollWorkDate,
   payrollV2ItemGroup,
   payrollV2ItemTypeLabel
-} from '../shared/payroll-v2-payslip-formatting.mjs?v=3'
+} from '../shared/payroll-v2-payslip-formatting.mjs?v=4'
 
 const parameters = new URLSearchParams(window.location.search)
 const recordId = parameters.get('record') || ''
@@ -146,6 +148,9 @@ function renderPayslip(payslip) {
       ? payslip.attendance_snapshots
       : []
   )
+  const time = savedCreditedTime(items, payslip.attendance_snapshots || [])
+  document.getElementById('payrollV2CreditedTime').textContent =
+    `Worked ${formatPayrollHours(time.worked)} (includes ${formatPayrollHours(time.additional)} additional) · Paid leave ${formatPayrollHours(time.leave)} · Combined ${formatPayrollHours(time.credited)}`
   elements.sheet.hidden = false
   elements.print.hidden = adminPreview
   setMessage()

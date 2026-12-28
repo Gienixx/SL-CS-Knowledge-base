@@ -1,3 +1,4 @@
+import { loadWorkIntents, workIntentLabel } from '../shared/attendance-work-intent.mjs'
 import { supabase } from './supabaseClient.js?v=11'
 import {
   hasWorkforcePermission,
@@ -450,6 +451,7 @@ function prepaidStatusLabel(value, appliedMinutes = 0) {
 }
 
 function formatShift(row) {
+  if (workIntentLabel(row)) return workIntentLabel(row)
   const display = linkedScheduleDisplay(row)
   if (display.kind === 'unscheduled' || display.kind === 'unavailable') return display.label
 
@@ -554,7 +556,7 @@ function createActionCell(row) {
   const correctButton = document.createElement('button')
   correctButton.type = 'button'
   correctButton.className = 'wf-btn secondary compact'
-  correctButton.textContent = row.schedule_id ? 'Edit' : 'Assign Schedule'
+  correctButton.textContent = workIntentLabel(row) === 'Unscheduled' ? 'Assign Schedule' : 'Edit'
   correctButton.disabled = !access?.can_correct_attendance || !row.employee_user_id || row.review_status === 'locked'
   correctButton.addEventListener('click', () => openCorrectionModal(row))
   actions.appendChild(correctButton)
@@ -818,7 +820,8 @@ function filteredRows() {
     if (status && row.attendance_status !== status) return false
     if (corrected === 'corrected' && !row.is_corrected) return false
     if (corrected === 'not_corrected' && row.is_corrected) return false
-    if (scheduleFilter === 'unscheduled' && row.schedule_id) return false
+    if (scheduleFilter === 'unscheduled' && workIntentLabel(row) !== 'Unscheduled') return false
+    if (scheduleFilter === 'intentional' && (row.schedule_id || workIntentLabel(row) === 'Unscheduled')) return false
     if (scheduleFilter === 'scheduled' && !row.schedule_id) return false
     if (openOnly && !row.is_open) return false
     if (missingOnly && !row.is_missing_clock_out) return false
@@ -1434,13 +1437,16 @@ async function loadAttendance() {
   if (prepaidResult.error) throw prepaidResult.error
   if (voidedResult.error) throw voidedResult.error
 
-  const rawVoidedRows = (voidedResult.data || []).map(row => ({
+  const [rawAttendanceRows, voided] = await Promise.all([
+    loadWorkIntents(supabase, attendanceResult.data || []),
+    loadWorkIntents(supabase, voidedResult.data || [])
+  ])
+  const rawVoidedRows = voided.map(row => ({
     ...row,
     is_voided: true,
     employee_timezone: row.employee_timezone || WORKFORCE_TIMEZONE
   }))
 
-  const rawAttendanceRows = attendanceResult.data || []
   const linkedScheduleIds = [...new Set(
     [...rawAttendanceRows, ...rawVoidedRows]
       .filter(row => row.schedule_id && (!row.scheduled_start || !row.scheduled_end))
@@ -1687,7 +1693,7 @@ async function loadCorrectionSchedules(row) {
     modal._correctionSchedules.push(currentSchedule)
   }
 
-  select.replaceChildren(new Option(row.schedule_id ? 'Keep current assigned shift' : 'Unscheduled (RDOT)', row.schedule_id || ''))
+  select.replaceChildren(new Option(row.schedule_id ? 'Keep current assigned shift' : workIntentLabel(row), row.schedule_id || ''))
   const eligibleSchedules = (data || []).filter(schedule => (
     schedule.id !== row.schedule_id
       && isEligibleCorrectionSchedule(schedule, row.work_date)
@@ -1706,7 +1712,7 @@ async function loadCorrectionSchedules(row) {
   select.value = row.schedule_id || ''
   const updateStatus = () => {
     const option = select.selectedOptions[0]
-    status.textContent = option?.dataset.status || (select.value ? 'Published' : 'Unscheduled')
+    status.textContent = option?.dataset.status || (select.value ? 'Published' : workIntentLabel(row))
     updateCorrectionPreview()
   }
   select.onchange = updateStatus

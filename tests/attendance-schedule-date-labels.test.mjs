@@ -42,5 +42,5 @@ test('Attendance prepends relative labels while preserving selection wiring and 
   assert.match(script, /return \[\s*relativeDateLabel,\s*baseLabel/)
   assert.match(script, /scheduleOptionLabel\(schedule, availability, \{[\s\S]*now\s*\n\s*\}\)/)
   assert.match(script, /option\.disabled = adminAssistMode[\s\S]*isPreviousDayScheduleEligible\(schedule, now\)/)
-  assert.match(script, /formatScheduleDateLabel\(activeLocalDate, now\)/)
+  assert.match(script, /formatScheduleDateLabel\(origin.work_date, now\)/)
 })

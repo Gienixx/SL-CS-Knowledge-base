@@ -42,7 +42,7 @@ test('same-work-date Open Schedule is eligible while previous-date Open Schedule
 test('current linked Open Schedule remains a single enabled keep option', async () => {
   const script = await read('scripts/team-attendance.js')
 
-  assert.match(script, /new Option\(row\.schedule_id \? 'Keep current assigned shift' : 'Unscheduled \(RDOT\)', row\.schedule_id \|\| ''\)/)
+  assert.match(script, /new Option\(row\.schedule_id \? 'Keep current assigned shift' : workIntentLabel\(row\), row\.schedule_id \|\| ''\)/)
   assert.doesNotMatch(script, /Current \(outside eligible window\)/)
   assert.doesNotMatch(script, /currentOption\.disabled\s*=\s*true/)
   assert.match(script, /schedule\.id !== row\.schedule_id\s*\n\s*&& isEligibleCorrectionSchedule\(schedule, row\.work_date\)/)

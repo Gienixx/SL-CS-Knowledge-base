@@ -285,7 +285,7 @@ test('Team Attendance exposes unscheduled filtering and audited schedule assignm
   ])
   assert.match(page, /id="teamAttendanceUnscheduledFilter"/)
   assert.match(page, />Unscheduled</)
-  assert.match(script, /correctButton\.textContent = row\.schedule_id \? 'Edit' : 'Assign Schedule'/)
+  assert.match(script, /correctButton\.textContent = workIntentLabel\(row\) === 'Unscheduled' \? 'Assign Schedule' : 'Edit'/)
   assert.match(script, /\.rpc\(rpcName, rpcParams\)/)
   assert.match(script, /\.in\('shift_date', correctionScheduleDates\(row\.work_date\)\)/)
   assert.match(migration, /workforce_assign_attendance_schedule/)
@@ -332,7 +332,7 @@ test('Team Attendance does not flag fully classified long overtime records', asy
   const page = await read('team-attendance.html')
   const script = await read('scripts/team-attendance.js')
 
-  assert.match(page, /scripts\/team-attendance\.js\?v=28/)
+  assert.match(page, /scripts\/team-attendance\.js\?v=29/)
   assert.match(script, /const hasUnclassifiedWorkedMinutes = workedMinutes > regularMinutes \+ overtimeMinutes/)
   assert.match(script, /record\.schedule_id && hasUnclassifiedWorkedMinutes/)
   assert.match(script, /if \(overtimeMinutes > 0\) return \{ label: 'Overtime'/)
@@ -403,7 +403,7 @@ test('Team Attendance displays correction modal and submits through correction R
 
   assert.match(page, /id="teamAttendanceCorrectionModal"/)
   assert.match(page, /team-attendance\.css\?v=16/)
-  assert.match(page, /team-attendance\.js\?v=28/)
+  assert.match(page, /team-attendance\.js\?v=29/)
   assert.match(page, /class="wf-backdrop" type="button" data-close="teamAttendanceCorrectionModal" aria-label="Close attendance correction dialog"/)
   assert.match(script, /event\.target\.closest\('\.team-attendance-record-actions'\)/)
   assert.match(script, /menu\.open = false/)

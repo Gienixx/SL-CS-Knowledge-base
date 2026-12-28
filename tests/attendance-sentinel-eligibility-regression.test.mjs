@@ -192,6 +192,6 @@ test('normal, special, open, leave, admin-assist, and RPC paths remain wired', (
   assert.match(script, /isUntimedRestDayWithinClockInWindow\(schedule\)/)
   assert.match(script, /!schedule\.is_leave && !schedule\.is_absent/)
   assert.match(script, /workforce_admin_assist_clock_in/)
-  assert.match(script, /\.rpc\('workforce_clock_in', \{ p_schedule_id: scheduleId \}\)/)
+  assert.match(script, /\.rpc\('workforce_clock_in', clockInParameters\(schedule, workOnVLSelected/)
   assert.match(script, /selectedValue === ADDITIONAL_WORK_SESSION \|\| workOnVLSelected \? null : selectedValue/)
 })
