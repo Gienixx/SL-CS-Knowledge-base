@@ -65,6 +65,14 @@ test('both attendance displays use persisted intent and restrict lookups to visi
   assert.equal(workIntentLabel({ work_intent: 'additional', schedule_id: 'corrected' }), '')
 })
 
+test('label lookup failure preserves available attendance rows', async () => {
+  const row = { attendance_id: 'a', review_status: 'approved' }
+  const client = { from: () => ({ select: () => ({ in: () => ({ error: new Error('fixture') }) }) }) }
+  const [display] = await loadWorkIntents(client, [row])
+  assert.equal(display.review_status, 'approved')
+  assert.equal(workIntentLabel(display), 'Work intent unavailable')
+})
+
 test('daily worked totals combine all sessions, excluding other dates, gaps and voided records', () => {
   const first = { ...completed, total_worked_minutes: 480 }
   const extra = { ...first, total_worked_minutes: 60, schedule_id: null }

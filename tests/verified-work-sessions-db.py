@@ -245,11 +245,24 @@ def leave_and_approved_work():
     assert frozen == one("select calculation_snapshot from payroll_v2_records")
 
 
+def historical_unlinked():
+    punch = one(
+        """insert into attendance (user_id,work_date,clock_in,attendance_status,review_status)
+           values (%s,%s,now(),'present','pending') returning id""",
+        user, today,
+    )
+    return {"id": str(punch)}
+
+
 @check
 def old_rpc_and_unexplained_work():
     leave()
-    r = one("select to_jsonb(a) from workforce_clock_in(null) a")
-    assert r["work_intent"] is None
+    for call in ("workforce_clock_in(null)", "workforce_clock_in()"):
+        c.execute("set local role authenticated")
+        rejected(lambda: one(f"select id from {call}"), "Refresh Attendance")
+        c.execute("reset role")
+    assert one("select count(*) from attendance") == 0
+    r = historical_unlinked()
     finish(r, 600)
     a = calc()
     assert a["total_payable_minutes"] == 0 and a["gross_pay"] == 25.6
@@ -292,7 +305,7 @@ def completed_shift_and_unexplained_extra():
     finish(r, 480, offset=150)
     extra = clock("additional", r["id"])
     finish(extra, 60, offset=60)
-    unexplained = one("select to_jsonb(a) from workforce_clock_in() a")
+    unexplained = historical_unlinked()
     finish(unexplained, 30)
     a = calc()
     assert a["total_payable_minutes"] == 540 and a["gross_pay"] == 28.8

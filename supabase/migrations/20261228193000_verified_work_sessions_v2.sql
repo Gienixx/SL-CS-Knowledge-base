@@ -1,6 +1,28 @@
 -- Prospective only. Existing callers of workforce_clock_in(uuid) cannot mint provenance.
 begin;
 
+-- Old open tabs send NULL for both unlinked work actions. Keep the legacy
+-- scheduled route and its grants, and require a reload for ambiguous requests.
+do $legacy_guard$
+declare
+  legacy regprocedure := 'public.workforce_clock_in(uuid)';
+  definition text;
+  guard_anchor text := E'  if p_schedule_id is null then\n    select exists (';
+begin
+  if (select md5(prosrc) from pg_proc where oid = legacy)
+     is distinct from '04fe25bbd66a62b7839054ed67dd9e6a' then
+    raise exception 'Unexpected one-argument clock-in baseline.';
+  end if;
+  definition := pg_get_functiondef(legacy);
+  if strpos(definition, guard_anchor) = 0 then
+    raise exception 'The existing clock-in schedule check was not found.';
+  end if;
+  execute replace(definition, guard_anchor,
+    E'  if p_schedule_id is null then\n    raise exception using errcode = ''22023'', message = ''Refresh Attendance, then select your work session again.'';\n  end if;\n\n'
+    || guard_anchor);
+end
+$legacy_guard$;
+
 alter table public.attendance
   add column work_intent text,
   add column origin_attendance_id uuid references public.attendance(id),

@@ -821,7 +821,7 @@ function filteredRows() {
     if (corrected === 'corrected' && !row.is_corrected) return false
     if (corrected === 'not_corrected' && row.is_corrected) return false
     if (scheduleFilter === 'unscheduled' && workIntentLabel(row) !== 'Unscheduled') return false
-    if (scheduleFilter === 'intentional' && (row.schedule_id || workIntentLabel(row) === 'Unscheduled')) return false
+    if (scheduleFilter === 'intentional' && (row.schedule_id || !['additional', 'work_on_vl'].includes(row.work_intent))) return false
     if (scheduleFilter === 'scheduled' && !row.schedule_id) return false
     if (openOnly && !row.is_open) return false
     if (missingOnly && !row.is_missing_clock_out) return false
@@ -1437,18 +1437,15 @@ async function loadAttendance() {
   if (prepaidResult.error) throw prepaidResult.error
   if (voidedResult.error) throw voidedResult.error
 
-  const [rawAttendanceRows, voided] = await Promise.all([
-    loadWorkIntents(supabase, attendanceResult.data || []),
-    loadWorkIntents(supabase, voidedResult.data || [])
+  const attendance = attendanceResult.data || []
+  const voided = voidedResult.data || []
+  const intents = Promise.all([
+    loadWorkIntents(supabase, attendance),
+    loadWorkIntents(supabase, voided)
   ])
-  const rawVoidedRows = voided.map(row => ({
-    ...row,
-    is_voided: true,
-    employee_timezone: row.employee_timezone || WORKFORCE_TIMEZONE
-  }))
 
   const linkedScheduleIds = [...new Set(
-    [...rawAttendanceRows, ...rawVoidedRows]
+    [...attendance, ...voided]
       .filter(row => row.schedule_id && (!row.scheduled_start || !row.scheduled_end))
       .map(row => row.schedule_id)
   )]
@@ -1460,6 +1457,13 @@ async function loadAttendance() {
     if (!error) linkedScheduleDetails = data || []
     else console.warn('Linked schedule display metadata could not be loaded.', error)
   }
+
+  const [rawAttendanceRows, enrichedVoided] = await intents
+  const rawVoidedRows = enrichedVoided.map(row => ({
+    ...row,
+    is_voided: true,
+    employee_timezone: row.employee_timezone || WORKFORCE_TIMEZONE
+  }))
 
   voidedRows = mergeLinkedScheduleDetails(rawVoidedRows, linkedScheduleDetails, linkedScheduleIds)
 

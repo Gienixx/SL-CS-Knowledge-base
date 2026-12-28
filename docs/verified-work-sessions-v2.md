@@ -1,6 +1,6 @@
 # Verified work sessions in Payroll V2
 
-This change starts at clock-in. Historical rows keep null intent. The existing one-argument RPC accepts old clients without granting verified intent. The four-argument overload requires a schedule, prior session or approved VL marker owned by the employee and matching the selected work date. The marker resolves to a leave request. Only a real working schedule can populate schedule_id.
+This change starts at clock-in. Historical rows keep null intent. The one-argument RPC continues to accept scheduled clock-ins. An old client submitting an unlinked clock-in receives a refresh-and-reselect error. The four-argument overload requires a schedule, prior session or approved VL marker owned by the employee and matching the selected work date. The marker resolves to a leave request. Only a real working schedule can populate schedule_id.
 
 An additional session uses the latest completed session for its work date. A previous date requires a clock-out today or a still-running overnight shift. Unlinked work retains the existing RDOT classification and 1,200-minute work-date overtime cap. V2 uses the existing effective rate with no new multiplier. Paid leave is independent. Combined hours include payable attendance and paid leave. Additional time is part of attendance. Manual payments and Committed Hours are separate.
 
@@ -14,16 +14,17 @@ The local PostgreSQL 17 run used synthetic identities, empty reconstruction evid
 
 ## Release sequence
 
-1. Verify the branch baseline and capture the existing definitions, owners and grants of the three functions below. The migration checks the exact function bodies and stops on drift.
+1. Verify the branch baseline and capture the existing definitions, owners and grants of the four functions below. The migration checks the exact function bodies and stops on drift.
+   - `workforce_clock_in(uuid)`
    - `payroll_v2_get_individual_payslip_data(uuid,uuid)`
    - `payroll_v2_employee_calculation_payload(uuid,uuid)`
    - `payroll_get_expected_committed_hours_summary(uuid,date,date)`
-2. Apply only `20261228193000_verified_work_sessions_v2.sql` before the UI. Refresh the PostgREST schema cache and verify old and new RPC routing. Check that authenticated clients cannot write provenance or read the internal view.
+2. Apply only `20261228193000_verified_work_sessions_v2.sql` before the UI. Refresh the PostgREST schema cache and verify old and new RPC routing. Check that authenticated clients cannot write provenance or read the internal view. Submit a null schedule through the old RPC and verify the refresh message and zero new rows. Verify that an open session still clocks out.
 3. Release the matching static assets together. Check a fresh preview and its eligible session IDs before any authorized payroll operation. There is no backfill or payroll refresh step.
 
 ## Rollback
 
-Restore the prior UI first. Pause affected V2 calculations and review any intervening punches. Restore the three saved definitions and grants transactionally after verifying there have been no intervening edits. Revoke client execution of the new four-argument overload and refresh the schema cache. Preserve the nullable columns, references, audits and saved results. Older code will flag the unlinked work again, so reconcile it before resuming calculations.
+Restore the prior UI first. Pause affected V2 calculations and review any intervening punches. Restore the three saved definitions and grants transactionally after verifying there have been no intervening edits. Keep the one-argument null-request guard active while the old UI is served. Revoke client execution of the new four-argument overload and refresh the schema cache. Preserve the nullable columns, references, audits and saved results. Older code will flag the unlinked work again, so reconcile it before resuming calculations.
 
 ## Historical reconciliation
 

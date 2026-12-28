@@ -1,6 +1,7 @@
 export function workIntentLabel(row) {
   if (!row) return ''
   if (row.schedule_id) return row.work_intent === 'rest_day' ? 'Rest Day Work' : ''
+  if (row.work_intent === 'unavailable') return 'Work intent unavailable'
   if (row.work_intent === 'additional') return 'Additional Work Session'
   if (row.work_intent === 'work_on_vl') return 'Work on VL'
   return 'Unscheduled'
@@ -12,10 +13,14 @@ export async function loadWorkIntents(client, rows) {
   const ids = [...new Set(rows.map(row => row.attendance_id || row.id).filter(Boolean))]
   const labels = new Map()
   for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await client.from('attendance').select('id,work_intent')
-      .in('id', ids.slice(i, i + 100))
-    if (error) throw error
-    for (const row of data) labels.set(row.id, row.work_intent)
+    const batch = ids.slice(i, i + 100)
+    try {
+      const { data, error } = await client.from('attendance').select('id,work_intent').in('id', batch)
+      if (error) throw error
+      for (const row of data || []) labels.set(row.id, row.work_intent)
+    } catch {
+      for (const id of batch) labels.set(id, 'unavailable')
+    }
   }
   return rows.map(row => ({ ...row, work_intent: labels.get(row.attendance_id || row.id) ?? row.work_intent }))
 }
