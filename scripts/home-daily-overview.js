@@ -1,6 +1,8 @@
 import { supabase } from './supabaseClient.js?v=11'
 import { loadCurrentWorkforceAccess } from './workforce-permissions.js?v=1'
 
+import { refreshEmployeeDisplay } from './employee-display-refresh.js'
+
 const WORK_TIME_ZONE = 'America/New_York'
 const CELEBRATION_LOOKAHEAD_DAYS = 45
 
@@ -29,9 +31,17 @@ async function initializeDailyOverview() {
 
     if (!access.allowed) throw new Error('Workforce access is unavailable.')
 
+    const refreshCelebrations = celebrationsList && refreshEmployeeDisplay(async () => {
+      try {
+        await loadCelebrations({ today: todayInWorkTimeZone(), celebrationsList })
+      } catch (error) {
+        console.error('Home celebrations failed:', error)
+        renderPanelError(celebrationsList, 'Unable to load celebrations.')
+      }
+    })
     await Promise.all([
       loadDailyTodos({ user, access, today, todoList }),
-      loadCelebrations({ today, celebrationsList })
+      refreshCelebrations?.()
     ])
   } catch (error) {
     console.error('Home daily overview failed:', error)
@@ -139,9 +149,7 @@ async function loadCelebrations({ today, celebrationsList }) {
   if (!celebrationsList) return
 
   const { data, error } = await supabase
-    .from('home_celebrations')
-    .select('id, display_name, event_type, event_month, event_day, start_year')
-    .eq('is_active', true)
+    .rpc('workforce_home_celebrations')
 
   if (error) throw error
 

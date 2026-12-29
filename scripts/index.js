@@ -277,7 +277,8 @@ function setupModals() {
 document.addEventListener("DOMContentLoaded", async () => {
     try {
         await loadIncludes();
-        renderSupportedApps(document.getElementById('supportedAppsCards'));
+        const supportedApps = document.getElementById('supportedAppsCards');
+        if (supportedApps) renderSupportedApps(supportedApps);
         setupModals();
         reportModularStatus();
     } catch (error) {

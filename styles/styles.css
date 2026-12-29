@@ -294,6 +294,8 @@ body{
     font-size:2rem;
 }
 
+[data-workforce-org-chart] [hidden] { display: none; }
+
 .org-level{
     display:flex;
     justify-content:center;

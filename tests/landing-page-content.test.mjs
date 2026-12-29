@@ -16,7 +16,7 @@ test('landing page keeps all supported apps and dark CTA treatment', async () =>
   assert.equal((features.match(/class="landing-card"/g) || []).length, 0)
   assert.match(features, /3 active properties/)
   assert.match(script, /name: 'SurveySpin'/)
-  assert.match(indexScript, /renderSupportedApps\(document\.getElementById\('supportedAppsCards'\)\)/)
+  assert.match(indexScript, /const supportedApps = document\.getElementById\('supportedAppsCards'\);\s+if \(supportedApps\) renderSupportedApps\(supportedApps\)/)
   const cards = script.match(/name: '(?:Eureka Surveys|SurveyPop|SurveySpin)'/g) || []
   assert.equal(cards.length, 3)
   for (const app of ['Eureka Surveys', 'SurveyPop', 'SurveySpin']) {
