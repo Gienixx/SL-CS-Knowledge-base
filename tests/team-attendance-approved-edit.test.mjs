@@ -6,7 +6,7 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
 test('Team Attendance labels correction action Edit and leaves approved records enabled', async () => {
   const script = await read('scripts/team-attendance.js')
-  assert.match(script, /textContent = row\.schedule_id \? 'Edit' : 'Assign Schedule'/)
+  assert.match(script, /textContent = workIntentLabel\(row\) === 'Unscheduled' \? 'Assign Schedule' : 'Edit'/)
   assert.match(script, /row\.review_status === 'locked'/)
   assert.doesNotMatch(script, /\['approved', 'locked'\]\.includes\(row\.review_status\)/)
 })

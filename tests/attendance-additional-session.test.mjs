@@ -21,7 +21,7 @@ test('Additional work session has a dedicated sentinel and is rendered before se
 
 test('Additional eligibility requires a completed date, no open attendance, and no unused eligible schedule', () => {
   assert.match(script, /function canClockAdditionalSession\(\)/)
-  assert.match(script, /hasCompletedAttendanceForDate\(activeLocalDate\)/)
+  assert.match(script, /if \(!origin \|\| openAttendanceRecord\(\)\) return false/)
   assert.match(eligibility, /schedule\.is_leave \|\| schedule\.is_absent/)
   assert.match(script, /next-day-special.*next-day-overnight.*special.*early.*active/)
 })

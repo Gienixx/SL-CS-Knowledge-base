@@ -389,14 +389,16 @@ function renderAttendance(data) {
   const rows = Array.isArray(data.attendance) ? data.attendance : []
   elements.attendanceBody.replaceChildren()
   for (const attendance of rows) {
+    const excluded = Number(attendance.recorded_minutes || 0) - Number(attendance.total_payable_minutes || 0)
     const readiness = attendance.is_payroll_ready
       ? 'Ready'
       : (Array.isArray(attendance.readiness_blockers) && attendance.readiness_blockers.length
           ? attendance.readiness_blockers.join(', ').replaceAll('_', ' ')
-          : attendance.payroll_readiness || 'Not payroll ready')
+          : attendance.payroll_readiness || 'Not payroll ready') + (excluded > 0 ? ` · ${excluded} min excluded` : '')
     const row = appendTableRow(elements.attendanceBody, [
       formatDate(attendance.work_date),
-      attendance.schedule || '—',
+      attendance.schedule_variants?.length > 1 && !attendance.schedule_review_required
+        ? attendance.schedule_variants.join(' · ') : attendance.schedule || '—',
       attendance.attendance_type || '—',
       String(Number(attendance.regular_minutes || 0)),
       String(Number(attendance.additional_ot_minutes || 0)),
@@ -415,7 +417,8 @@ function renderAttendance(data) {
   elements.attendanceStatus.textContent = rows.length
     ? `${readyRows.length} of ${rows.length} work dates are approved and payroll ready.`
     : 'No attendance available for this payroll period.'
-  return readyRows.reduce((total, row) => total + Number(row.total_payable_minutes || 0), 0)
+  return rows.reduce((total, row) => total + (Array.isArray(row.eligible_sessions) || readyRows.includes(row)
+    ? Number(row.total_payable_minutes || 0) : 0), 0)
 }
 
 function renderCommitments(summary) {
@@ -613,8 +616,10 @@ function renderPreview(preview, saved = false) {
     : 'No payable attendance, leave, or Committed Hours dates.'
   const values = [
     ['Payroll Status', displayStatus],
-    ['Total Payable Minutes', String(preview.total_payable_minutes ?? 0)],
-    ['Total Payable Hours', formatHours(preview.total_payable_minutes)],
+    ['Worked Minutes', String(preview.total_payable_minutes ?? 0)],
+    ['Worked Hours', formatHours(preview.total_payable_minutes)],
+    ['Paid Leave Hours', formatHours(preview.paid_leave_minutes)],
+    ['Combined Hours', formatHours(Number(preview.total_payable_minutes || 0) + Number(preview.paid_leave_minutes || 0))],
     ['Agent Rate Breakdown', rateLines],
     ['Attendance Earnings', formatMoney(preview.attendance_earnings, currency)],
     ['Paid Leave Earnings', formatMoney(preview.paid_leave_earnings, currency)],
@@ -661,7 +666,7 @@ function renderPreview(preview, saved = false) {
     for (const blocker of blockers) {
       const item = document.createElement('li')
       const date = blocker.work_date ? `${formatDate(blocker.work_date)}: ` : ''
-      item.textContent = `${date}${blocker.message || String(blocker.code || 'Payroll readiness issue').replaceAll('_', ' ')}`
+      item.textContent = typeof blocker === 'string' ? blocker : `${date}${blocker.message || String(blocker.code || 'Payroll readiness issue').replaceAll('_', ' ')}`
       list.append(item)
     }
     elements.previewStatus.append(list)
@@ -674,7 +679,7 @@ function renderPreview(preview, saved = false) {
     const rateText = day.hourly_rate == null ? '—' : `${formatMoney(day.hourly_rate, day.currency_code)} / h`
     appendTableRow(elements.dailyBreakdownBody, [
       formatDate(day.work_date),
-      String(day.payable_minutes ?? 0),
+      `${day.payable_minutes ?? 0} worked (${day.additional_minutes ?? 0} additional) · ${day.leave_minutes ?? 0} leave · ${Number(day.payable_minutes || 0) + Number(day.leave_minutes || 0)} combined`,
       rateText,
       formatMoney(day.attendance_amount, currency),
       formatMoney(day.leave_amount, currency),

@@ -4,6 +4,7 @@ import {
   loadCurrentWorkforceAccess,
   redactAttendanceCorrectionForViewer
 } from './workforce-permissions.js?v=2'
+import { clockInParameters, continuationOrigin, dailyWorkedMinutes, loadWorkIntents, workIntentLabel } from '../shared/attendance-work-intent.mjs'
 import { confirmClockOutIfNeeded } from '../shared/attendance-clock-out-confirmation.js'
 import { formatScheduleOptionLabel } from '../shared/schedule-labels.js?v=1'
 import { isChangedSchedule } from '../shared/workforce-schedule-status.js?v=1'
@@ -373,11 +374,7 @@ function paidLeaveWorkOptionEligible(now = new Date()) {
   const dateSchedules = todaySchedules.filter(schedule => schedule.shift_date === workDate)
   if (!dateSchedules.some(isPaidVLSchedule)) return false
   if (dateSchedules.some(schedule => schedule.is_absent)) return false
-  if (dateSchedules.some(schedule =>
-    !schedule.is_leave &&
-    !schedule.is_absent &&
-    (isSpecialDay(schedule) || (schedule.shift_start && schedule.shift_end))
-  )) return false
+  if (dateSchedules.some(schedule => !schedule.is_leave && !schedule.is_absent)) return false
   if (hasCompletedAttendanceForDate(workDate)) return false
   return true
 }
@@ -552,7 +549,12 @@ async function loadAdminAssistSnapshot() {
   if (error) throw error
   if (writeVersion !== attendanceWriteVersion) return
 
-  adminAssistSnapshot = data || {}
+  const [attendance, history] = await Promise.all([
+    loadWorkIntents(supabase, data?.attendance || []),
+    loadWorkIntents(supabase, data?.history || [])
+  ])
+  if (writeVersion !== attendanceWriteVersion) return
+  adminAssistSnapshot = { ...data, attendance, history }
   if (adminAssistTarget?.timezone) {
     elements.timeZone.textContent = adminAssistTarget.timezone
   }
@@ -842,21 +844,36 @@ function maybePersistOverDurationFlag(record, now = new Date()) {
     })
 }
 
+function additionalOrigin(now = new Date()) {
+  if (adminAssistMode) return null
+  return continuationOrigin(recentAttendance, activeLocalDate, offsetDateKey(activeLocalDate, -1), localDateKey, now)
+}
+
+function additionalOption(now) {
+  const origin = additionalOrigin(now)
+  const option = new Option(`${formatScheduleDateLabel(origin.work_date, now)} · Additional work session · Needs review`, ADDITIONAL_WORK_SESSION)
+  option.dataset.workDate = origin.work_date
+  option.dataset.contextId = origin.id
+  return option
+}
+
 function canClockAdditionalSession() {
-  const completedForWorkDate = hasCompletedAttendanceForDate(activeLocalDate)
+  const origin = additionalOrigin()
+  if (!origin || openAttendanceRecord()) return false
   const hasUnusedEligibleSchedule = visibleSchedules.some(schedule => {
-    if (schedule.shift_date !== activeLocalDate || schedule.is_leave || schedule.is_absent) return false
+    if (schedule.shift_date !== origin.work_date || schedule.is_leave || schedule.is_absent) return false
     const availability = scheduleAvailability(schedule)
     const unused = !recentAttendance.some(record => record.schedule_id === schedule.id && record.clock_in)
-    return unused && ['next-day-special', 'next-day-overnight', 'special', 'early', 'active'].includes(availability.state)
+    return unused && ['open', 'next-day-special', 'next-day-overnight', 'special', 'early', 'active'].includes(availability.state)
   })
 
-  return completedForWorkDate && !hasUnusedEligibleSchedule
+  return !hasUnusedEligibleSchedule
 }
 
 function attendanceForSelectedSchedule() {
   const scheduleId = elements.scheduleSelect.value
-  if (!scheduleId || scheduleId === ADDITIONAL_WORK_SESSION) {
+  if (scheduleId === ADDITIONAL_WORK_SESSION || scheduleId === WORK_ON_VL) return null
+  if (!scheduleId) {
     return recentAttendance.find(record => !record.schedule_id && record.work_date === localDateKey()) || null
   }
   return recentAttendance.find(record => record.schedule_id === scheduleId) || null
@@ -1064,6 +1081,7 @@ function scheduleOptionLabel(
 
 function renderScheduleChooser() {
   const previous = elements.scheduleSelect.value
+  const previousContext = elements.scheduleSelect.selectedOptions[0]?.dataset.contextId
   const now = new Date()
   const leaveSchedules = todaySchedules
     .filter(schedule => schedule.is_leave && !schedule.is_absent)
@@ -1111,7 +1129,7 @@ function renderScheduleChooser() {
     if (canClockAdditionalSession()) {
       const additionalGroup = document.createElement('optgroup')
       additionalGroup.label = 'Additional session'
-      additionalGroup.appendChild(new Option(`${formatScheduleDateLabel(activeLocalDate, now)} · Additional work session · Needs review`, ADDITIONAL_WORK_SESSION))
+      additionalGroup.appendChild(additionalOption(now))
       elements.scheduleSelect.appendChild(additionalGroup)
     }
 
@@ -1162,7 +1180,10 @@ function renderScheduleChooser() {
   if (paidLeaveWorkOptionEligible(now)) {
     const vlGroup = document.createElement('optgroup')
     vlGroup.label = 'Paid leave work'
-    vlGroup.appendChild(new Option(`${formatScheduleDateLabel(localDateKey(now), now)} · Work on VL · Needs review`, WORK_ON_VL))
+    const option = new Option(`${formatScheduleDateLabel(localDateKey(now), now)} · Work on VL · Needs review`, WORK_ON_VL)
+    option.dataset.workDate = localDateKey(now)
+    option.dataset.contextId = todaySchedules.find(row => row.shift_date === option.dataset.workDate && isPaidVLSchedule(row)).id
+    vlGroup.appendChild(option)
     elements.scheduleSelect.appendChild(vlGroup)
     elements.scheduleChooser.hidden = false
   }
@@ -1170,13 +1191,15 @@ function renderScheduleChooser() {
   if (canClockAdditionalSession() && ![...elements.scheduleSelect.options].some(option => option.value === ADDITIONAL_WORK_SESSION)) {
     const additionalGroup = document.createElement('optgroup')
     additionalGroup.label = 'Additional session'
-    additionalGroup.appendChild(new Option(`${formatScheduleDateLabel(activeLocalDate, now)} · Additional work session · Needs review`, ADDITIONAL_WORK_SESSION))
+    additionalGroup.appendChild(additionalOption(now))
     elements.scheduleSelect.appendChild(additionalGroup)
     elements.scheduleChooser.hidden = false
   }
 
-  if (previous && [...elements.scheduleSelect.options].some(option => option.value === previous)) {
-    elements.scheduleSelect.value = previous
+  const restored = [...elements.scheduleSelect.options].find(option => option.value === previous)
+  if (previous && restored) {
+    elements.scheduleSelect.value = previousContext && restored.dataset.contextId !== previousContext
+      ? SCHEDULE_PLACEHOLDER : previous
   }
 }
 
@@ -1316,7 +1339,7 @@ function renderToday() {
   const record = currentAttendanceRecord()
   const recordSchedule = scheduleForAttendance(record)
   const fallbackSchedule = selectedSchedule() || null
-  const displaySchedule = recordSchedule || fallbackSchedule
+  const displaySchedule = record ? recordSchedule : fallbackSchedule
   const displayDate = record?.work_date || displaySchedule?.shift_date || localDateKey()
 
   elements.todayDate.textContent = formatDate(displayDate)
@@ -1327,12 +1350,13 @@ function renderToday() {
       : displaySchedule?.id
         ? 'Open Schedule'
         : 'Unscheduled attendance'
-  elements.todayShift.textContent = displaySchedule
+  elements.todayShift.textContent = workIntentLabel(record) || (displaySchedule
     ? `${sequenceLabel} · ${formatShift(displaySchedule)}`
-    : sequenceLabel
+    : sequenceLabel)
   elements.todayClockIn.textContent = formatTime(record?.clock_in)
   elements.todayClockOut.textContent = formatTime(record?.clock_out)
-  elements.todayWorked.textContent = record?.clock_in ? formatMinutes(workedMinutes(record)) : '—'
+  elements.todayWorked.textContent = recentAttendance.some(row => row.work_date === displayDate && row.clock_in)
+    ? formatMinutes(dailyWorkedMinutes(recentAttendance, displayDate, workedMinutes)) : '—'
   elements.todayStatus.textContent = record
     ? ATTENDANCE_STATUS_LABELS[record.attendance_status] || record.attendance_status
     : 'Not recorded'
@@ -1391,7 +1415,7 @@ function updateLiveClock() {
 
   const record = openAttendanceRecord()
   if (record) {
-    elements.todayWorked.textContent = formatMinutes(workedMinutes(record, now))
+    elements.todayWorked.textContent = formatMinutes(dailyWorkedMinutes(recentAttendance, record.work_date, workedMinutes, now))
     maybePersistOverDurationFlag(record, now)
   }
   updateActionState()
@@ -1522,7 +1546,7 @@ function renderHistory() {
 
       row.append(
         createTextCell(formatDate(record.work_date), record.corrected_at ? 'Corrected by an administrator' : ''),
-        createTextCell(record.attendance_status === 'leave' ? 'Leave' : formatShift(schedule), scheduleNote),
+        createTextCell(record.attendance_status === 'leave' ? 'Leave' : workIntentLabel(record) || formatShift(schedule), scheduleNote),
         createTextCell(formatTime(clocks.renderedClockIn)),
         createTextCell(formatTime(clocks.renderedClockOut)),
         createTextCell(record.clock_in ? formatMinutes(workedMinutes(record)) : '—'),
@@ -1579,7 +1603,7 @@ async function loadToday() {
 
   const attendanceQuery = supabase
     .from('attendance')
-    .select('id, user_id, schedule_id, work_date, clock_in, clock_out, manager_review_reason, attendance_status, is_late, minutes_late, overtime_minutes, pre_shift_overtime_minutes, regular_minutes, post_shift_overtime_minutes, rest_day_overtime_minutes, holiday_overtime_minutes, total_overtime_minutes, total_worked_minutes, undertime_minutes, correction_reason, admin_notes, corrected_at, created_at, updated_at, work_schedules(id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name)')
+    .select('id, user_id, schedule_id, work_intent, work_date, clock_in, clock_out, manager_review_reason, attendance_status, is_late, minutes_late, overtime_minutes, pre_shift_overtime_minutes, regular_minutes, post_shift_overtime_minutes, rest_day_overtime_minutes, holiday_overtime_minutes, total_overtime_minutes, total_worked_minutes, undertime_minutes, correction_reason, admin_notes, corrected_at, created_at, updated_at, work_schedules(id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name)')
     .in('user_id', profileIds)
     .gte('work_date', rangeStart)
     .lte('work_date', rangeEnd)
@@ -1618,7 +1642,8 @@ async function loadHistory() {
   )
 
   if (error) throw error
-  historyRows = (data || []).filter(record => record.review_status !== 'voided').map(record => ({
+  const rows = await loadWorkIntents(supabase, (data || []).filter(record => record.review_status !== 'voided'))
+  historyRows = rows.map(record => ({
     ...record,
     work_schedules: record.schedule_id || record.schedule_start
       ? {
@@ -1754,12 +1779,12 @@ async function clockIn() {
         ? 'Recording your holiday overtime clock-in...'
         : schedule
           ? 'Recording your clock-in...'
-          : 'Recording your RDOT clock-in...'
+          : 'Recording your additional work session...'
   )
 
   try {
     const { data, error } = await supabase
-      .rpc('workforce_clock_in', { p_schedule_id: scheduleId })
+      .rpc('workforce_clock_in', clockInParameters(schedule, workOnVLSelected, elements.scheduleSelect.selectedOptions[0].dataset))
       .abortSignal(requestSignal())
     if (error) throw error
     await applyAttendanceWriteResult(data)
@@ -1772,7 +1797,7 @@ async function clockIn() {
           ? 'Holiday overtime clock-in recorded successfully.'
           : schedule
             ? 'Clock-in recorded successfully.'
-            : 'RDOT clock-in recorded successfully.',
+            : 'Additional work session recorded for review.',
       'success'
     )
   } catch (error) {

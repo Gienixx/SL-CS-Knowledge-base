@@ -113,7 +113,7 @@ test('Work on VL uses the existing pending unscheduled attendance and payroll se
     read('supabase/migrations/20260810122937_correct_paid_leave_prepaid_independence.sql')
   ])
 
-  assert.match(script, /workforce_clock_in', \{ p_schedule_id: scheduleId \}/)
+  assert.match(script, /workforce_clock_in', clockInParameters\(schedule, workOnVLSelected/)
   assert.match(clockInMigration, /values \(v_profile_user_id, p_schedule_id, v_work_date, v_clock_time, 'present', 'pending'/)
   assert.match(clockInMigration, /Only reuse an empty placeholder/)
   assert.match(clockInMigration, /v_has_completed_session/)
