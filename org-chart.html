@@ -1,6 +1,6 @@
 <html>
 <head> 
-    <link rel="stylesheet" href="styles/styles.css?v=modal-details-3">
+    <link rel="stylesheet" href="styles/styles.css?v=modal-details-4">
     <link rel="stylesheet" href="./styles/button-theme.css?v=1">
     <style>
 
@@ -69,7 +69,7 @@
         <a class="org-link" href="./dashboard.html">← Back to Dashboard</a> 
       </div>
         
-    <section class="org-chart">
+    <section class="org-chart" data-workforce-org-chart>
     <h2>Organizational Chart</h2>
     <div class="org-level">
         <div class="org-card">
@@ -91,7 +91,7 @@
 
     <div class="org-connector"></div>
 
-    <div class="org-level">
+    <div class="org-level" data-org-manager hidden>
         <div class="org-card">
             <img src="assets/Almar.png" alt="Almar" class="photo-placeholder">
             <h3>Almar</h3>
@@ -99,9 +99,9 @@
         </div>
     </div>
 
-    <div class="org-connector"></div>
+    <div class="org-connector" data-org-manager-connector hidden></div>
 
-    <div class="team-grid">
+    <div class="team-grid" hidden>
         <div class="team-box">
             <h3>Cashout Team</h3>
             <ul>
@@ -151,6 +151,6 @@
     <div data-include="partials/modals-tristan.html"></div>
 
     <script type="module" src="./scripts/auth-guard.js"></script>
-    <script src="./scripts/index.js?v=org-chart-page-2"></script>
+    <script type="module" src="./scripts/index.js?v=org-chart-page-3"></script>
 </body>
 </html>

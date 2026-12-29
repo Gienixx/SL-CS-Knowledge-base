@@ -12,7 +12,7 @@ test('Home exposes the daily checklist and celebrations panels', async () => {
   assert.match(page, />To-Do List</)
   assert.match(page, /id="homeCelebrationsList"/)
   assert.match(page, />Anniversaries and Birthdays</)
-  assert.match(page, /home-daily-overview\.js\?v=3/)
+  assert.match(page, /home-daily-overview\.js\?v=4/)
 })
 
 test('Daily checklist saves only the current agent daily completion', async () => {
