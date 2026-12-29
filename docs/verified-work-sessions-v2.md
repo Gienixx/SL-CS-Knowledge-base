@@ -24,7 +24,11 @@ The local PostgreSQL 17 run used synthetic identities, empty reconstruction evid
 
 ## Rollback
 
-Restore the prior UI first. Pause affected V2 calculations and review any intervening punches. Restore the three saved definitions and grants transactionally after verifying there have been no intervening edits. Keep the one-argument null-request guard active while the old UI is served. Revoke client execution of the new four-argument overload and refresh the schema cache. Preserve the nullable columns, references, audits and saved results. Older code will flag the unlinked work again, so reconcile it before resuming calculations.
+Pause affected Payroll V2 calculations while switching versions. Restore the prior frontend and keep the one-argument null-request guard active. If the new capture path must be disabled, revoke client execution of the four-argument RPC and refresh the PostgREST schema cache. Existing sessions can still clock out.
+
+Once verified work exists, keep the migrated Payroll V2 readers, readiness view and Committed Hours reader in service. Reverting those readers drops verified unlinked work from live pricing. Preserve the provenance columns, audit records and saved payroll. Verify that previously approved verified minutes still appear in a read-only preview before resuming payroll calculations.
+
+A full reader rollback is safe only if there are no captured verified rows, or while affected calculations are suspended until a verified replacement is in service. Keep the clock-in guard active during either rollback.
 
 ## Historical reconciliation
 
