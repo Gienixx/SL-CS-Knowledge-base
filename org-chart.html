@@ -92,7 +92,7 @@
     <div class="org-connector"></div>
 
     <div class="org-level" data-org-manager hidden>
-        <div class="org-card">
+        <div class="org-card" data-org-card="lead">
             <img src="assets/Almar.png" alt="Almar" class="photo-placeholder">
             <h3>Almar</h3>
             <p>Support Head</p>
@@ -101,17 +101,22 @@
 
     <div class="org-connector" data-org-manager-connector hidden></div>
 
+    <div data-org-visibility-error hidden>
+        <p role="status">Unable to load employee cards.</p>
+        <button type="button" class="org-link">Retry</button>
+    </div>
+
     <div class="team-grid" hidden>
         <div class="team-box">
             <h3>Cashout Team</h3>
             <ul>
-                <li class="member-trigger" data-modal-target="arezModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="cashout-1" data-modal-target="arezModal" tabindex="0" role="button">
                     <img src="assets/Arez.png" alt="Arez" class="member-photo" data-modal-target="arezModal"> Arez
                 </li>
-                <li class="member-trigger" data-modal-target="jersonModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="cashout-2" data-modal-target="jersonModal" tabindex="0" role="button">
                     <img src="assets/Jerson.png" alt="Jerson" class="member-photo" data-modal-target="jersonModal"> Jerson
                 </li>
-                <li class="member-trigger" data-modal-target="tristanModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="cashout-3" data-modal-target="tristanModal" tabindex="0" role="button">
                     <img src="assets/Tristan.png" alt="Tristan" class="member-photo" data-modal-target="tristanModal"> Tristan
                 </li>
             </ul>
@@ -120,21 +125,21 @@
         <div class="team-box">
             <h3>Support Team</h3>
             <ul>
-                <li class="member-trigger" data-modal-target="amoraModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="support-1" data-modal-target="amoraModal" tabindex="0" role="button">
                     <img src="assets/amora.png" alt="Amora" class="member-photo" data-modal-target="amoraModal"> Amora
                 </li>
-                <li>
+                <li data-org-card="support-2">
                     <a href="https://www.linkedin.com/in/arby-jann-benito-61360616b/" target="_blank">
                         <img src="assets/Arby.png" alt="Arby" class="member-photo">Arby
                     </a>
                 </li>
-                <li class="member-trigger" data-modal-target="fordModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="support-3" data-modal-target="fordModal" tabindex="0" role="button">
                     <img src="assets/Ford.png" alt="Ford" class="member-photo" data-modal-target="fordModal"> Ford
                 </li>
-                <li class="member-trigger" data-modal-target="genModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="support-4" data-modal-target="genModal" tabindex="0" role="button">
                     <img src="assets/Gen.png" alt="Gen" class="member-photo" data-modal-target="genModal"> Gen
                 </li>
-                <li class="member-trigger" data-modal-target="jeanModal" tabindex="0" role="button">
+                <li class="member-trigger" data-org-card="support-5" data-modal-target="jeanModal" tabindex="0" role="button">
                     <img src="assets/Jean.png" alt="Jean" class="member-photo" data-modal-target="jeanModal"> Jean
                 </li>
             </ul>
@@ -151,6 +156,7 @@
     <div data-include="partials/modals-tristan.html"></div>
 
     <script type="module" src="./scripts/auth-guard.js"></script>
-    <script type="module" src="./scripts/index.js?v=org-chart-page-3"></script>
+    <script type="module" src="./scripts/org-employee-visibility.js?v=2"></script>
+    <script type="module" src="./scripts/index.js?v=org-chart-page-4"></script>
 </body>
 </html>

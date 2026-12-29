@@ -1,41 +1,50 @@
 import { supabase } from './supabaseClient.js'
 import { refreshEmployeeDisplay } from './employee-display-refresh.js'
 
-export function initializeOrgEmployeeVisibility(profileDetails) {
-  const chart = document.querySelector('[data-workforce-org-chart]')
-  if (!chart) return
-  const manager = chart.querySelector('[data-org-manager]')
-  const cards = [...chart.querySelectorAll('[data-org-manager] .org-card, .team-grid li')]
-  const entries = cards.map(card => {
-    const modalId = card.dataset.modalTarget
-    const label = profileDetails[modalId]?.name ?? card.querySelector('h3')?.textContent ?? card.textContent
-    return { card, modalId, label: label.trim() }
-  })
+const chart = document.querySelector('[data-workforce-org-chart]')
 
-  const refresh = refreshEmployeeDisplay(async () => {
-    let visible = new Set()
-    try {
-      const { data, error } = await supabase.rpc('workforce_visible_org_cards', {
-        p_labels: entries.map(entry => entry.label)
-      })
-      if (error) throw error
-      visible = new Set(data.map(row => row.label))
-    } catch (error) {
-      console.error('Unable to load employee visibility:', error.message)
-    }
-    for (const { card, modalId, label } of entries) {
-      card.hidden = !visible.has(label)
-      if (card.hidden && modalId) {
-        const modal = document.getElementById(modalId)
+if (chart) {
+  const manager = chart.querySelector('[data-org-manager]')
+  const connector = chart.querySelector('[data-org-manager-connector]')
+  const teamGrid = chart.querySelector('.team-grid')
+  const teams = [...teamGrid.querySelectorAll('.team-box')]
+  const cards = [...chart.querySelectorAll('[data-org-card]')]
+  const feedback = chart.querySelector('[data-org-visibility-error]')
+  const retry = feedback.querySelector('button')
+
+  function render(visible) {
+    for (const card of cards) {
+      card.hidden = !visible.has(card.dataset.orgCard)
+      if (card.hidden && card.dataset.modalTarget) {
+        const modal = document.getElementById(card.dataset.modalTarget)
         if (modal) modal.style.display = 'none'
       }
     }
-    manager.hidden = !manager.querySelector('.org-card:not([hidden])')
-    chart.querySelector('[data-org-manager-connector]').hidden = manager.hidden
-    chart.querySelector('.team-grid').hidden = false
-    for (const box of chart.querySelectorAll('.team-box')) {
-      box.hidden = !box.querySelector('li:not([hidden])')
+    manager.hidden = !manager.querySelector('[data-org-card]:not([hidden])')
+    connector.hidden = manager.hidden
+    for (const team of teams) {
+      team.hidden = !team.querySelector('[data-org-card]:not([hidden])')
+    }
+    teamGrid.hidden = teams.every(team => team.hidden)
+  }
+
+  const refresh = refreshEmployeeDisplay(async () => {
+    retry.disabled = true
+    // Revalidate before displaying employee entries from a restored tab.
+    manager.hidden = connector.hidden = teamGrid.hidden = true
+    try {
+      const { data, error } = await supabase.rpc('workforce_visible_org_cards')
+      if (error) throw error
+      render(new Set(data.map(row => row.card_key)))
+      feedback.hidden = true
+    } catch (error) {
+      render(new Set())
+      feedback.hidden = false
+      console.error('Unable to load employee visibility:', error.message)
+    } finally {
+      retry.disabled = false
     }
   })
-  return refresh()
+  retry.addEventListener('click', refresh)
+  refresh()
 }

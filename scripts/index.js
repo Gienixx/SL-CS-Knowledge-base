@@ -281,10 +281,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (supportedApps) renderSupportedApps(supportedApps);
         setupModals();
         reportModularStatus();
-        if (document.querySelector('[data-workforce-org-chart]')) {
-            const { initializeOrgEmployeeVisibility } = await import('./org-employee-visibility.js');
-            await initializeOrgEmployeeVisibility(profileDetails);
-        }
     } catch (error) {
         console.error(error);
         document.body.insertAdjacentHTML(
