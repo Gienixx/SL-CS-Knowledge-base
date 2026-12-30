@@ -6,7 +6,7 @@ import {
 } from './workforce-permissions.js?v=2'
 import { clockInParameters, continuationOrigin, dailyWorkedMinutes, loadWorkIntents, workIntentLabel } from '../shared/attendance-work-intent.mjs'
 import { confirmClockOutIfNeeded } from '../shared/attendance-clock-out-confirmation.js'
-import { formatScheduleOptionLabel } from '../shared/schedule-labels.js?v=1'
+import { formatScheduleOptionLabel } from '../shared/schedule-labels.js?v=2'
 import { isChangedSchedule } from '../shared/workforce-schedule-status.js?v=1'
 import {
   effectiveAttendanceClocks,
@@ -328,6 +328,7 @@ function specialDayLabel(schedule) {
 
 function formatShift(schedule) {
   if (!schedule) return 'No assigned shift'
+  if (schedule.is_leave && schedule.leave_entitlement_label) return schedule.leave_entitlement_label
 
   if (schedule.is_rest_day && (!schedule.shift_start || !schedule.shift_end)) {
     return specialDayLabel(schedule)
@@ -380,11 +381,11 @@ function paidLeaveWorkOptionEligible(now = new Date()) {
 }
 
 function leaveScheduleOptionLabel(schedule, now = new Date()) {
-  const leaveLabel = schedule.leave_type === 'incentive_vl'
+  const leaveLabel = schedule.leave_entitlement_label || (schedule.leave_type === 'incentive_vl'
     ? 'Incentive VL'
     : schedule.leave_type === 'birthday_vl'
       ? 'Birthday VL'
-      : 'Unpaid leave'
+      : 'Unpaid leave')
   return `${formatScheduleDateLabel(schedule.shift_date, now)} · Sequence ${schedule.shift_sequence || 1} · ${leaveLabel} · Leave`
 }
 
@@ -1546,7 +1547,7 @@ function renderHistory() {
 
       row.append(
         createTextCell(formatDate(record.work_date), record.corrected_at ? 'Corrected by an administrator' : ''),
-        createTextCell(record.attendance_status === 'leave' ? 'Leave' : workIntentLabel(record) || formatShift(schedule), scheduleNote),
+        createTextCell(record.attendance_status === 'leave' ? schedule?.leave_entitlement_label || 'Leave' : workIntentLabel(record) || formatShift(schedule), scheduleNote),
         createTextCell(formatTime(clocks.renderedClockIn)),
         createTextCell(formatTime(clocks.renderedClockOut)),
         createTextCell(record.clock_in ? formatMinutes(workedMinutes(record)) : '—'),
@@ -1592,7 +1593,7 @@ async function loadToday() {
 
   const scheduleQuery = supabase
     .from('work_schedules')
-    .select('id, user_id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, changed_at, admin_override, is_rest_day, is_holiday, is_leave, is_absent, leave_type, holiday_name, notes')
+    .select('id, user_id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, changed_at, admin_override, is_rest_day, is_holiday, is_leave, is_absent, leave_type, leave_entitlement_label, holiday_name, notes')
     .in('user_id', profileIds)
     .gte('shift_date', rangeStart)
     .lte('shift_date', rangeEnd)
@@ -1603,7 +1604,7 @@ async function loadToday() {
 
   const attendanceQuery = supabase
     .from('attendance')
-    .select('id, user_id, schedule_id, work_intent, work_date, clock_in, clock_out, manager_review_reason, attendance_status, is_late, minutes_late, overtime_minutes, pre_shift_overtime_minutes, regular_minutes, post_shift_overtime_minutes, rest_day_overtime_minutes, holiday_overtime_minutes, total_overtime_minutes, total_worked_minutes, undertime_minutes, correction_reason, admin_notes, corrected_at, created_at, updated_at, work_schedules(id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name)')
+    .select('id, user_id, schedule_id, work_intent, work_date, clock_in, clock_out, manager_review_reason, attendance_status, is_late, minutes_late, overtime_minutes, pre_shift_overtime_minutes, regular_minutes, post_shift_overtime_minutes, rest_day_overtime_minutes, holiday_overtime_minutes, total_overtime_minutes, total_worked_minutes, undertime_minutes, correction_reason, admin_notes, corrected_at, created_at, updated_at, work_schedules(id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name, leave_entitlement_label)')
     .in('user_id', profileIds)
     .gte('work_date', rangeStart)
     .lte('work_date', rangeEnd)

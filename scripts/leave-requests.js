@@ -7,6 +7,8 @@ import {
   linkedScheduleProfileIds
 } from '../shared/schedule-request-capabilities.mjs?v=2'
 
+import { leaveEntitlements, entitlementIdentity, entitlementAvailability, specificLeaveLabel } from '../shared/leave-entitlements.mjs'
+
 const STATUS_LABELS = Object.freeze({ pending: 'Pending', approved: 'Approved', rejected: 'Denied', cancelled: 'Cancelled' })
 const LEAVE_TYPE_LABELS = Object.freeze({
   incentive_vl: 'Incentive Leave (Incentive VL)', birthday_vl: 'Birthday Leave (Birthday VL)', leave_without_pay: 'Leave Without Pay',
@@ -111,10 +113,10 @@ function formatDate(value) {
 function formatDateRange(request) { return !request?.start_date ? '—' : request.start_date === request.end_date ? formatDate(request.start_date) : `${formatDate(request.start_date)} – ${formatDate(request.end_date)}` }
 function formatDateTime(value, timeZone = 'America/New_York') { return value ? new Intl.DateTimeFormat('en-US', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—' }
 function requestCategoryLabel(request) { return request?.request_category === 'schedule_change' ? 'Schedule Change' : 'Leave' }
-function requestTypeLabel(request) { return request?.request_category === 'schedule_change' ? SCHEDULE_REQUEST_LABELS[request.request_type] || request.request_type : LEAVE_TYPE_LABELS[request?.leave_type] || request?.leave_type || 'Leave' }
+function requestTypeLabel(request) { return request?.request_category === 'schedule_change' ? SCHEDULE_REQUEST_LABELS[request.request_type] || request.request_type : specificLeaveLabel(request) || LEAVE_TYPE_LABELS[request?.leave_type] || request?.leave_type || 'Leave' }
 function scheduleLabel(schedule) {
   if (!schedule) return 'No existing schedule'
-  if (schedule.is_leave) return LEAVE_TYPE_LABELS[schedule.leave_type] || 'Leave schedule'
+  if (schedule.is_leave) return schedule.leave_entitlement_label || LEAVE_TYPE_LABELS[schedule.leave_type] || 'Leave schedule'
   if (schedule.is_absent) return 'Absence schedule'
   if (schedule.is_rest_day) return 'Rest day'
   if (!schedule.shift_start || !schedule.shift_end) return 'Open Schedule'
@@ -307,10 +309,23 @@ function zonedDateTimeToIso(localValue, timeZone = 'America/New_York') {
 function populateRequestTypes() {
   const options = elements.category.value === 'schedule_change'
     ? [['open_schedule', 'Open Schedule'], ['slide_shift', 'Slide Shift'], ['rest_day', 'Rest Day'], ['regular_shift', 'Regular Shift']]
-    : [['incentive_vl', 'Incentive Leave (Incentive VL)'], ['birthday_vl', 'Birthday Leave (Birthday VL)'], ['leave_without_pay', 'Leave Without Pay']]
-  const previous = elements.type.value; elements.type.replaceChildren(new Option('Select request type', ''))
-  options.forEach(([value, label]) => elements.type.appendChild(new Option(label, value)))
-  if (options.some(([value]) => value === previous)) elements.type.value = previous
+    : [...leaveEntitlements.map(({ value, label }) => [value, label]), ['birthday_vl', 'Birthday Leave (Birthday VL)'], ['leave_without_pay', 'Leave Without Pay']]
+  const previous = elements.type.value
+  elements.type.replaceChildren(new Option('Select request type', ''))
+  for (const [value, label] of options) {
+    const state = entitlementAvailability(value, elements.startDate.value, access?.user_id, requests)
+    const option = new Option(state?.label ? label + ' · ' + state.label : label, value)
+    option.disabled = state?.disabled === true
+    option.classList.toggle('leave-entitlement-unavailable', option.disabled)
+    elements.type.appendChild(option)
+    if (value === previous && !option.disabled) elements.type.value = value
+  }
+}
+function refreshRequestTypeAvailability() {
+  if (elements.category.value !== 'leave') return
+  const previous = elements.type.value
+  populateRequestTypes()
+  if (elements.type.value !== previous) updateFormFields()
 }
 function populateTargetSchedules() {
   const selectedDate = elements.startDate.value; const previous = elements.targetSchedule.value
@@ -352,6 +367,7 @@ function updateFormFields() {
 function resetForm({ clearMessage = true } = {}) {
   elements.form?.reset()
   if (!canSubmitLeaveRequests) elements.category.value = 'schedule_change'
+  if (access?.is_agent !== true) elements.duration.value = 'whole_day'
   populateRequestTypes()
   updateFormFields()
   if (clearMessage) setMessage(elements.formMessage, '')
@@ -391,18 +407,18 @@ async function loadSchedules() {
     setMessage(elements.formMessage, 'No verified employee profile is linked to this account.', 'error')
     return
   }
-  const { data, error } = await supabase.from('work_schedules').select('id, user_id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, leave_type').in('user_id', profileIds).order('shift_date', { ascending: false })
+  const { data, error } = await supabase.from('work_schedules').select('id, user_id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, leave_type, leave_entitlement_label').in('user_id', profileIds).order('shift_date', { ascending: false })
   if (error) { schedules = []; setMessage(elements.formMessage, 'Existing schedules could not be loaded; Whole Day requests can still specify dates.', 'error'); refreshDurationPreview(); return }
   schedules = filterSchedulesToLinkedProfiles(data || [], profileIds); populateTargetSchedules(); refreshDurationPreview()
 }
 async function loadRequests() {
   setMessage(elements.tableMessage, 'Loading schedule requests...'); elements.refreshButton.disabled = true
   if (elements.approvalRefreshButton) elements.approvalRefreshButton.disabled = true
-  const { data, error } = await supabase.from('leave_requests').select('*, user:profiles!leave_requests_user_id_fkey(full_name), target_schedule:work_schedules!leave_requests_target_schedule_id_fkey(id, shift_date, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, leave_type)').order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('leave_requests').select('*, user:profiles!leave_requests_user_id_fkey(full_name), target_schedule:work_schedules!leave_requests_target_schedule_id_fkey(id, shift_date, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, leave_type, leave_entitlement_label)').order('created_at', { ascending: false })
   elements.refreshButton.disabled = false
   if (elements.approvalRefreshButton) elements.approvalRefreshButton.disabled = false
   if (error) { setMessage(elements.tableMessage, errorMessage(error), 'error'); return }
-  requests = (data || []).map(request => ({ ...request, full_name: request.user?.full_name || (isApproverView ? 'Unknown employee' : 'You') })); renderRequests(); setMessage(elements.tableMessage, `${requests.length} schedule request${requests.length === 1 ? '' : 's'} loaded.`)
+  requests = (data || []).map(request => ({ ...request, full_name: request.user?.full_name || (isApproverView ? 'Unknown employee' : 'You') })); refreshRequestTypeAvailability(); renderRequests(); setMessage(elements.tableMessage, `${requests.length} schedule request${requests.length === 1 ? '' : 's'} loaded.`)
 }
 async function cancelRequest(requestId) {
   if (!window.confirm('Cancel this pending schedule request?')) return
@@ -414,9 +430,11 @@ async function cancelRequest(requestId) {
 async function submitRequest(event) {
   event.preventDefault(); const category = elements.category.value; const type = elements.type.value; const startDate = elements.startDate.value; const endDate = elements.endDate.value; const reason = elements.reason.value.trim()
   if (!type || !startDate || !reason) { setMessage(elements.formMessage, 'Request type, target date, and reason are required.', 'error'); return }
-  if (category === 'leave' && !canSubmitLeaveRequests) { setMessage(elements.formMessage, 'Leave requests require an active agent profile.', 'error'); return }
+  if (category === 'leave' && !canSubmitLeaveRequests) { setMessage(elements.formMessage, 'Leave requests require an active agent or administrator profile.', 'error'); return }
   if (category === 'leave') {
     const duration = elements.duration.value
+    const state = entitlementAvailability(type, startDate, access?.user_id, requests)
+    if (state?.disabled) { setMessage(elements.formMessage, 'This entitlement is ' + state.label.toLowerCase() + '. Choose another leave type.', 'error'); return }
     if (duration === 'whole_day') {
       if (!endDate || endDate < startDate) { setMessage(elements.formMessage, 'End date cannot be earlier than start date.', 'error'); return }
       elements.submitButton.disabled = true; setMessage(elements.formMessage, 'Submitting leave request...')
@@ -492,7 +510,11 @@ async function submitRequest(event) {
     if (error) { setMessage(elements.formMessage, errorMessage(error), 'error'); return }
     }
   }
-  resetForm({ clearMessage: false }); setMessage(elements.formMessage, 'Schedule request submitted. An administrator has been notified.', 'success'); await loadRequests()
+  const submittedLeave = category === 'leave' && entitlementIdentity(type, startDate)
+  const submittedLabel = submittedLeave && leaveEntitlements.find(option => option.value === type)?.label
+  resetForm({ clearMessage: false })
+  setMessage(elements.formMessage, (submittedLabel ? submittedLabel + ' request submitted.' : 'Schedule request submitted.') + ' An administrator has been notified.', 'success')
+  await loadRequests()
 }
 async function reviewRequest(event) {
   event.preventDefault(); if (!selectedReviewRequest) return; const status = elements.reviewAction.value; const notes = elements.reviewNotes.value.trim()
@@ -532,7 +554,7 @@ function bindEvents() {
   })
   if (canSubmitRequests) {
     elements.form.addEventListener('submit', submitRequest); elements.resetButton.addEventListener('click', () => resetForm())
-    elements.category.addEventListener('change', () => { populateRequestTypes(); updateFormFields() }); elements.type.addEventListener('change', () => { elements.shiftStart.value = ''; elements.shiftEnd.value = ''; updateFormFields() }); elements.startDate.addEventListener('change', updateFormFields)
+    elements.category.addEventListener('change', () => { populateRequestTypes(); updateFormFields() }); elements.type.addEventListener('change', () => { elements.shiftStart.value = ''; elements.shiftEnd.value = ''; updateFormFields() }); elements.startDate.addEventListener('change', () => { if (elements.category.value === 'leave') populateRequestTypes(); updateFormFields() })
     elements.targetSchedule.addEventListener('change', () => { updateFormFields() })
     elements.duration.addEventListener('change', updateFormFields); elements.half.addEventListener('change', refreshDurationPreview)
     elements.fromTime.addEventListener('input', refreshDurationPreview); elements.toTime.addEventListener('input', refreshDurationPreview)
@@ -550,7 +572,10 @@ async function initialize() {
   access.can_manage_schedules = access.is_admin === true && hasWorkforcePermission(access, 'manage_schedules')
   isApproverView = access.is_admin === true && (hasWorkforcePermission(access, 'approve_leave') || access.can_manage_schedules)
   canSubmitRequests = canSubmitOwnScheduleRequest(access)
-  canSubmitLeaveRequests = access.is_agent === true
+  canSubmitLeaveRequests = access.is_agent === true || access.is_admin === true
+  for (const option of elements.duration.options) {
+    if (option.value !== 'whole_day') option.disabled = access.is_agent !== true
+  }
   if (!isApproverView && !canSubmitRequests) { window.alert('You do not have access to schedule requests.'); window.location.replace('./home.html'); return }
   elements.workforceLink.hidden = !(access.is_admin === true && hasWorkforcePermission(access, 'manage_employees'))
   if (!isApproverView) elements.reviewModal?.remove()

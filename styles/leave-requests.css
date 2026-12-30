@@ -51,3 +51,8 @@ html[data-site-theme="dark"] .leave-denial-reason .leave-request-cell-main{color
   .leave-request-actions{width:100%}
   .leave-request-actions .wf-btn{flex:1}
 }
+
+#leaveRequestType .leave-entitlement-unavailable {
+  color: var(--text-muted, GrayText);
+  text-decoration: line-through;
+}

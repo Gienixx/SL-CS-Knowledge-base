@@ -15,7 +15,7 @@ export function formatScheduleOptionLabel(schedule, fallbackTimezone = 'America/
   const type = schedule?.is_leave
     ? 'Paid Leave'
     : timed ? 'Work Schedule' : 'Open Schedule'
-  const name = schedule?.is_leave ? (leaveNames[schedule.leave_type] || schedule.leave_type || '') : ''
+  const name = schedule?.is_leave ? (schedule.leave_entitlement_label || leaveNames[schedule.leave_type] || schedule.leave_type || '') : ''
   const time = timed
     ? ` · ${new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit' }).format(new Date(schedule.shift_start))} – ${new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit' }).format(new Date(schedule.shift_end))}`
     : ''

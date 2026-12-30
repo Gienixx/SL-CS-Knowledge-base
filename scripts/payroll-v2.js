@@ -465,7 +465,7 @@ function renderLeave(rows, dailyBreakdown = []) {
     const pricedDate = dailyByDate.get(leave.work_date)
     appendTableRow(elements.leaveBody, [
       formatDate(leave.work_date),
-      leave.leave_type || 'Paid leave',
+      leave.entitlement_label || leave.leave_type || 'Paid leave',
       String(Number(leave.paid_minutes || 0)),
       pricedDate?.hourly_rate == null
         ? '—'
