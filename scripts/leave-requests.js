@@ -7,7 +7,7 @@ import {
   linkedScheduleProfileIds
 } from '../shared/schedule-request-capabilities.mjs?v=2'
 
-import { leaveEntitlements, entitlementIdentity, entitlementAvailability, specificLeaveLabel } from '../shared/leave-entitlements.mjs'
+import { leaveEntitlements, usesNamedLeaveEntitlements, entitlementIdentity, entitlementAvailability, specificLeaveLabel } from '../shared/leave-entitlements.mjs?v=2'
 
 const STATUS_LABELS = Object.freeze({ pending: 'Pending', approved: 'Approved', rejected: 'Denied', cancelled: 'Cancelled' })
 const LEAVE_TYPE_LABELS = Object.freeze({
@@ -307,9 +307,12 @@ function zonedDateTimeToIso(localValue, timeZone = 'America/New_York') {
 }
 
 function populateRequestTypes() {
+  const incentiveOptions = usesNamedLeaveEntitlements(elements.startDate.value)
+    ? leaveEntitlements.map(({ value, label }) => [value, label])
+    : [['incentive_vl', LEAVE_TYPE_LABELS.incentive_vl]]
   const options = elements.category.value === 'schedule_change'
     ? [['open_schedule', 'Open Schedule'], ['slide_shift', 'Slide Shift'], ['rest_day', 'Rest Day'], ['regular_shift', 'Regular Shift']]
-    : [...leaveEntitlements.map(({ value, label }) => [value, label]), ['birthday_vl', 'Birthday Leave (Birthday VL)'], ['leave_without_pay', 'Leave Without Pay']]
+    : [...incentiveOptions, ['birthday_vl', LEAVE_TYPE_LABELS.birthday_vl], ['leave_without_pay', LEAVE_TYPE_LABELS.leave_without_pay]]
   const previous = elements.type.value
   elements.type.replaceChildren(new Option('Select request type', ''))
   for (const [value, label] of options) {

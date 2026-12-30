@@ -30,7 +30,7 @@ as $function$
     ('holiday_christmas', 'holiday_christmas', 'Holiday VL - Christmas', 0),
     ('holiday_new_years_eve', 'holiday_new_years_eve', 'Holiday VL - New Year''s Eve', 0)
   ) option(value, code, label, year_offset)
-  where option.value = p_option;
+  where option.value = p_option and p_work_date >= date '2027-01-01';
 $function$;
 
 -- A half-day or specific-time approval uses the named entitlement once.
@@ -88,21 +88,24 @@ begin
     raise exception 'Authentication and an active workforce agent or administrator profile are required.';
   end if;
 
-  select * into v_entitlement from public.workforce_leave_entitlement(v_leave_type, p_start_date);
-  if v_entitlement.code is not null then
-    v_leave_type := 'incentive_vl';
-  elsif v_leave_type = 'incentive_vl' then
-    raise exception 'Refresh Schedule Requests and choose a specific VL entitlement.';
-  elsif v_leave_type not in ('birthday_vl', 'leave_without_pay') then
-    raise exception 'Select a valid leave type.';
-  end if;
-
   if p_start_date is null or p_end_date is null then
     raise exception 'Start date and end date are required.';
   end if;
 
   if p_end_date < p_start_date then
     raise exception 'End date cannot be earlier than start date.';
+  end if;
+
+  select * into v_entitlement from public.workforce_leave_entitlement(v_leave_type, p_start_date);
+  if v_entitlement.code is not null then
+    v_leave_type := 'incentive_vl';
+  elsif v_leave_type = 'incentive_vl' and p_end_date >= date '2027-01-01' then
+    if p_start_date < date '2027-01-01' then
+      raise exception 'Submit separate Incentive VL requests for work dates before and from January 1, 2027.';
+    end if;
+    raise exception 'Refresh Schedule Requests and choose a specific VL entitlement.';
+  elsif v_leave_type not in ('incentive_vl', 'birthday_vl', 'leave_without_pay') then
+    raise exception 'Select a valid leave type for the requested work date.';
   end if;
 
   if v_entitlement.code is not null and p_end_date <> p_start_date then
@@ -187,17 +190,17 @@ begin
     raise exception 'Authentication and an active workforce agent profile are required.';
   end if;
 
+  if p_work_date is null then
+    raise exception 'A work date is required for partial-day leave.';
+  end if;
+
   select * into v_entitlement from public.workforce_leave_entitlement(v_leave_type, p_work_date);
   if v_entitlement.code is not null then
     v_leave_type := 'incentive_vl';
-  elsif v_leave_type = 'incentive_vl' then
+  elsif v_leave_type = 'incentive_vl' and p_work_date >= date '2027-01-01' then
     raise exception 'Refresh Schedule Requests and choose a specific VL entitlement.';
-  elsif v_leave_type not in ('birthday_vl', 'leave_without_pay') then
-    raise exception 'Select a valid leave type.';
-  end if;
-
-  if p_work_date is null then
-    raise exception 'A work date is required for partial-day leave.';
+  elsif v_leave_type not in ('incentive_vl', 'birthday_vl', 'leave_without_pay') then
+    raise exception 'Select a valid leave type for the requested work date.';
   end if;
 
   if v_duration not in ('half_day', 'specific_time') then

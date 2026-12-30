@@ -11,18 +11,22 @@ export const leaveEntitlements = Object.freeze([
   ['holiday_new_years_eve', "Holiday VL - New Year's Eve"]
 ].map(([value, label]) => Object.freeze({ value, label })))
 
+export function usesNamedLeaveEntitlements(workDate) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(workDate || '') && workDate >= '2027-01-01'
+}
+
 export function entitlementIdentity(value, workDate) {
-  if (!leaveEntitlements.some(option => option.value === value)) return null
-  const year = /^\d{4}-\d{2}-\d{2}$/.test(workDate || '') ? Number(workDate.slice(0, 4)) : null
+  if (!usesNamedLeaveEntitlements(workDate) || !leaveEntitlements.some(option => option.value === value)) return null
+  const year = Number(workDate.slice(0, 4))
   if (value === 'incentive_q4_previous') {
-    return { code: 'incentive_q4', year: year === null ? null : year - 1 }
+    return { code: 'incentive_q4', year: year - 1 }
   }
   return { code: value, year }
 }
 
 export function entitlementAvailability(value, workDate, userId, requests) {
   const identity = entitlementIdentity(value, workDate)
-  if (!identity || identity.year === null || !userId) return null
+  if (!identity || !userId) return null
   const related = requests.filter(request => request.user_id === userId
     && request.entitlement_code === identity.code && request.entitlement_year === identity.year)
   if (related.some(request => request.status === 'pending')) return { label: 'Pending', disabled: true }

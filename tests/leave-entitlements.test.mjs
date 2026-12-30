@@ -1,15 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { entitlementAvailability, entitlementIdentity, leaveEntitlements } from '../shared/leave-entitlements.mjs'
+import { entitlementAvailability, entitlementIdentity, leaveEntitlements, usesNamedLeaveEntitlements } from '../shared/leave-entitlements.mjs'
 
 test('the ten named choices use the selected work year and share the same Q4 across years', () => {
   assert.equal(leaveEntitlements.length, 10)
   assert.equal(new Set(leaveEntitlements.map(option => option.value)).size, 10)
-  assert.deepEqual(entitlementIdentity('incentive_q4', '2026-12-30'), entitlementIdentity('incentive_q4_previous', '2027-01-01'))
+  assert.deepEqual(entitlementIdentity('incentive_q4', '2027-12-30'), entitlementIdentity('incentive_q4_previous', '2028-01-01'))
+  assert.deepEqual(entitlementIdentity('incentive_q4_previous', '2027-12-31'), { code: 'incentive_q4', year: 2026 })
   assert.deepEqual(entitlementIdentity('holiday_new_years_eve', '2028-12-31'), { code: 'holiday_new_years_eve', year: 2028 })
   assert.equal(entitlementIdentity('birthday_vl', '2027-01-01'), null)
   assert.equal(entitlementIdentity('leave_without_pay', '2027-01-01'), null)
+})
+
+test('the requested work date switches from generic to named Incentive VL at the cutover', () => {
+  assert.equal(usesNamedLeaveEntitlements(''), false)
+  assert.equal(usesNamedLeaveEntitlements('2026-12-31'), false)
+  assert.equal(usesNamedLeaveEntitlements('2027-01-01'), true)
+  for (const { value } of leaveEntitlements) {
+    assert.equal(entitlementIdentity(value, '2026-12-31'), null)
+    assert.equal(entitlementAvailability(value, '2027-01-02', 'employee', [
+      { user_id: 'employee', leave_type: 'incentive_vl', status: 'approved' }
+    ]).disabled, false)
+  }
 })
 
 test('only a matching employee, entitlement and year can reserve or consume a choice', () => {

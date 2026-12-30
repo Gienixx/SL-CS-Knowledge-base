@@ -46,10 +46,10 @@ insert into public.work_schedules (
   is_rest_day, is_holiday, is_leave, is_absent, created_by, updated_by
 ) values (
   '10000000-0000-0000-0000-000000000001',
-  date '2099-08-10',
+  date '2026-08-10',
   1,
-  timestamptz '2099-08-10 09:00:00-04',
-  timestamptz '2099-08-10 17:00:00-04',
+  timestamptz '2026-08-10 09:00:00-04',
+  timestamptz '2026-08-10 17:00:00-04',
   'published',
   false,
   false,
@@ -68,8 +68,8 @@ select set_config(
 
 select (public.workforce_submit_leave_request(
   'incentive_vl',
-  date '2099-08-10',
-  date '2099-08-11',
+  date '2026-08-10',
+  date '2026-08-11',
   'Rollback-only approval test'
 )).id;
 
@@ -106,7 +106,7 @@ select (public.workforce_review_leave_request(
     select id
     from public.leave_requests
     where user_id = '10000000-0000-0000-0000-000000000001'
-      and start_date = date '2099-08-10'
+      and start_date = date '2026-08-10'
   ),
   'approved',
   null
@@ -123,13 +123,13 @@ begin
   into strict v_request_id
   from public.leave_requests
   where user_id = '10000000-0000-0000-0000-000000000001'
-    and start_date = date '2099-08-10';
+    and start_date = date '2026-08-10';
 
   select count(*)
   into v_linked_count
   from public.work_schedules
   where leave_request_id = v_request_id
-    and shift_date between date '2099-08-10' and date '2099-08-11'
+    and shift_date between date '2026-08-10' and date '2026-08-11'
     and is_leave
     and leave_type = 'incentive_vl'
     and shift_start is null
@@ -143,7 +143,7 @@ begin
     select 1
     from public.attendance
     where user_id = '10000000-0000-0000-0000-000000000001'
-      and work_date between date '2099-08-10' and date '2099-08-11'
+      and work_date between date '2026-08-10' and date '2026-08-11'
   ) then
     raise exception 'Leave approval created an attendance record.';
   end if;
