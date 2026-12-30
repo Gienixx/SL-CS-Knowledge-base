@@ -18,7 +18,7 @@ test('leave requests provide separate agent submission and administrator approva
   assert.match(page, /id="leaveApprovalQueueSection"[^>]*hidden/)
   assert.match(page, /class="leave-role-pending"/)
   assert.match(page, /id="leaveRequestsPage"[^>]*hidden/)
-  assert.match(page, /Incentive VL/)
+  assert.match(script, /leaveEntitlements\.map/)
   assert.match(page, /Birthday VL/)
   assert.match(page, /Leave Without Pay/)
   assert.match(page, /Decision reason/)

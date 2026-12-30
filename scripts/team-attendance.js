@@ -5,7 +5,7 @@ import {
   loadCurrentWorkforceAccess,
   redactAttendanceCorrectionForViewer
 } from './workforce-permissions.js?v=2'
-import { formatScheduleOptionLabel } from '../shared/schedule-labels.js?v=1'
+import { formatScheduleOptionLabel } from '../shared/schedule-labels.js?v=2'
 import {
   effectiveAttendanceClocks,
   formatAttendanceTimestamp,
@@ -16,7 +16,7 @@ import { matchesTeamAttendanceQuickFilter } from '../shared/team-attendance-filt
 import {
   linkedScheduleDisplay,
   mergeLinkedScheduleDetails
-} from '../shared/team-attendance-schedule-display.js?v=1'
+} from '../shared/team-attendance-schedule-display.js?v=2'
 
 const ATTENDANCE_STATUS_LABELS = Object.freeze({
   present: 'Present',
@@ -1304,7 +1304,7 @@ async function loadAddSchedules() {
 
   const { data, error } = await supabase
     .from('work_schedules')
-    .select('id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name, leave_type')
+    .select('id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name, leave_type, leave_entitlement_label')
     .eq('user_id', employeeId)
     .eq('shift_date', workDate)
     .eq('is_leave', false)
@@ -1671,7 +1671,7 @@ async function loadCorrectionSchedules(row) {
 
   const { data, error } = await supabase
     .from('work_schedules')
-    .select('id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name, leave_type')
+    .select('id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, holiday_name, leave_type, leave_entitlement_label')
     .eq('user_id', row.employee_user_id)
     .in('shift_date', correctionScheduleDates(row.work_date))
     .eq('is_leave', false)

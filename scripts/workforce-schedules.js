@@ -69,7 +69,7 @@ if (section) {
   })
 
   function specialScheduleLabel(schedule) {
-    if (schedule.is_leave) return LEAVE_TYPE_LABELS[schedule.leave_type] || 'Leave'
+    if (schedule.is_leave) return schedule.leave_entitlement_label || LEAVE_TYPE_LABELS[schedule.leave_type] || 'Leave'
     if (schedule.is_absent) return ABSENCE_TYPE_LABELS[schedule.absence_type] || 'Absent'
     return ''
   }
@@ -673,7 +673,7 @@ if (section) {
           .order('name'),
         supabase
           .from('work_schedules')
-          .select('id, user_id, team_id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, leave_type, absence_type, holiday_name, notes, planned_paid_minutes, updated_at, changed_at, changed_by, admin_override, leave_request:leave_requests!work_schedules_leave_request_id_fkey(leave_duration, leave_half, requested_leave_start, requested_leave_end, requested_leave_minutes, requested_schedule_timezone), attendance(id, schedule_id, clock_in, clock_out, billed_clock_out, voided_at)')
+          .select('id, user_id, team_id, shift_date, shift_sequence, shift_start, shift_end, timezone, status, is_rest_day, is_holiday, is_leave, is_absent, leave_type, leave_entitlement_label, absence_type, holiday_name, notes, planned_paid_minutes, updated_at, changed_at, changed_by, admin_override, leave_request:leave_requests!work_schedules_leave_request_id_fkey(leave_duration, leave_half, requested_leave_start, requested_leave_end, requested_leave_minutes, requested_schedule_timezone), attendance(id, schedule_id, clock_in, clock_out, billed_clock_out, voided_at)')
           .gte('shift_date', range.start)
           .lte('shift_date', range.end)
           .order('shift_date')

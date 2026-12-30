@@ -34,7 +34,8 @@ export function mergeLinkedScheduleDetails(rows, details, lookedUpScheduleIds = 
       schedule_is_leave: Boolean(schedule.is_leave),
       schedule_is_absent: Boolean(schedule.is_absent),
       schedule_holiday_name: schedule.holiday_name || null,
-      schedule_leave_type: schedule.leave_type || null
+      schedule_leave_type: schedule.leave_type || null,
+      schedule_leave_entitlement_label: schedule.leave_entitlement_label || null
     }
   })
 }
@@ -46,7 +47,7 @@ export function linkedScheduleDisplay(row) {
   if (row.schedule_is_leave) {
     return {
       kind: 'leave',
-      label: LEAVE_LABELS[row.schedule_leave_type] || row.schedule_leave_type || 'Leave'
+      label: row.schedule_leave_entitlement_label || LEAVE_LABELS[row.schedule_leave_type] || row.schedule_leave_type || 'Leave'
     }
   }
   if (row.schedule_is_absent) return { kind: 'absent', label: 'Absent' }
